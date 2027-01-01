@@ -20,6 +20,10 @@ python skills/earmark/scripts/earmark.py FILE
 - A new finding needs a test with a sound made from formulas (`tests/sounds.py`), and a number for how often it is wrong on good files. A false alarm costs more than a miss.
 - Apps read the JSON. Keys and fix ids may be added, none may be renamed or removed.
 
+## The website
+
+The pages are in `site/`, one HTML file each. `python3 site/build.py` writes them into `docs/`, which GitHub Pages serves. Style, script, fonts and sound are in `docs/` itself. The printed readings in `site/readings` are real ones: print them again when the output changes.
+
 ## A new version
 
 Raise `VERSION` in `earmark.py` and `version` in `.claude-plugin/plugin.json`, write it into `CHANGELOG.md`, then publish a release with the tag `v` and that number. GitHub packs `earmark.skill` and adds it to the release.

@@ -3,7 +3,6 @@ name: tests
 on:
   push:
     branches: [main]
-    paths: ["skills/**", "tests/**", "pyproject.toml", ".github/workflows/test.yml"]
   pull_request:
   workflow_dispatch:
 

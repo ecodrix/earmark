@@ -121,10 +121,10 @@ One picture of the whole file comes with every reading, film frames, events, lou
 
 ## Work on it
 
-It said something wrong about your file? [Tell us](https://github.com/ecodrix/earmark/issues/new/choose), that helps most. Code, tests and how a version is made: [CONTRIBUTING.md](CONTRIBUTING.md). The website is built from `site/` with `python3 site/build.py`.
+It said something wrong about your file? [Tell us](https://github.com/ecodrix/earmark/issues/new/choose), that helps most. Code, tests and how a version is made: [CONTRIBUTING.md](CONTRIBUTING.md). The website is in `site/`.
 
 ## Licence
 
-[MIT](LICENSE), © 2027 [ECODrIx](https://ecodrix.com). You may use it at work, change it and sell what you build with it. The two small models inside have licences of their own, MIT and ISC: [LICENSES.md](skills/earmark/scripts/LICENSES.md). The typeface of the website is Recursive, under the [SIL Open Font License](docs/fonts/OFL.txt). The voice in its demo clip is Kokoro, the music is made from formulas.
+[MIT](LICENSE), © 2027 [ECODrIx](https://ecodrix.com). You may use it at work, change it and sell what you build with it. The two small models inside have licences of their own, MIT and ISC. The one that guesses instruments learned from music collections with their own terms, so a product you sell can leave it out with `--no-names`: [LICENSES.md](skills/earmark/scripts/LICENSES.md). The typeface of the website is Recursive, under the [SIL Open Font License](docs/fonts/OFL.txt). The voice in its demo clip is Kokoro, the music is made from formulas.
 
 This is not the Elixir Markdown parser of the same name.

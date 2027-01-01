@@ -709,11 +709,14 @@ def glance(f, src, dur, raw, film, codec=None):
     frame. What happens between two of them shows in the sizes: a black picture takes almost no bytes, so those places are read frame by frame."""
     fc = (f"[0:v]select='isnan(prev_selected_t)+gte(t-prev_selected_t,0.5)',{SMALL},select='gte(scene,0)',metadata=print,split[a][b];"
           f"[a]scale=96:96:flags=area,format=gray,setpts=N/25/TB,fps=25[small];[b]{film}[film]")
-    a, kw, quiet = ["-discard", "nokey", "-skip_frame", "nokey", *src], {}, {"creationflags": 0x08000000} if WIN else {}
+    a, kw, quiet, first = ["-discard", "nokey", "-skip_frame", "nokey", *src], {}, {"creationflags": 0x08000000} if WIN else {}, None
     if codec in ("vp8", "vp9"):                       # whose decoder cannot skip: a first ffmpeg hands over nothing but key frames
         first = subprocess.Popen([ffmpeg(), "-nostdin", "-v", "error", *src, "-map", "0:v:0", "-c", "copy", "-bsf:v", "noise=drop='not(key)'", "-f", "nut", "-"], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, **quiet)
         a, kw = ["-f", "nut", "-i", "-"], {"stdin": first.stdout}
     p = subprocess.run([ffmpeg(), "-nostdin", "-hide_banner", "-nostats", *a, "-filter_complex", fc, "-map", "[small]", "-f", "rawvideo", "pipe:1", "-map", "[film]", "-f", "rawvideo", "-y", raw], stderr=subprocess.PIPE, stdout=subprocess.PIPE, **kw, **quiet)
+    if first:                                        # let go of the pipe, so that the first one ends when the second gave up
+        first.stdout.close()
+        first.wait()
     err = p.stderr.decode("utf-8", "replace")
     G, at = np.frombuffer(p.stdout[:len(p.stdout) // 9216 * 9216], np.uint8).reshape(-1, 96, 96), np.array([float(q) for q in re.findall(r"pts_time:\s*(-?[\d.]+)", err)])
     n = min(len(G), len(at))
@@ -764,10 +767,15 @@ def look(f, p, od, src, dur, every=False):
     a, b, raw = 110, max(2, min(170, int(110 * h / max(w, 1))) // 2 * 2), os.path.join(od, "film-%d-%d.raw" % (os.getpid(), threading.get_ident()))
     film, d, keys = f"fps={12 / max(dur, .1):.6f},scale={a}:{b}:force_original_aspect_ratio=increase,crop={a}:{b},format=rgb24", (), {}
     try:
-        if every or dur <= part("listen").MAX_S + 5 and w * h * (p["fps"] or 30) * dur <= EVERY:
-            cuts, black, still, soft, d = video(f, dur, f"[y]{film}[film]", ["-map", "[film]", "-f", "rawvideo", "-y", raw], src)
+        if not every and (dur > part("listen").MAX_S + 5 or w * h * (p["fps"] or 30) * dur > EVERY):
+            try:
+                cuts, soft, black, still, keys["key_frame_every_s"] = glance(f, src, dur, raw, film, p.get("codec"))
+            except RuntimeError:                      # an ffmpeg before 5 cannot pick the key frames out of a VP9 file: then every frame after all
+                every = True
         else:
-            cuts, soft, black, still, keys["key_frame_every_s"] = glance(f, src, dur, raw, film, p.get("codec"))
+            every = True
+        if every:
+            cuts, black, still, soft, d = video(f, dur, f"[y]{film}[film]", ["-map", "[film]", "-f", "rawvideo", "-y", raw], src)
     except RuntimeError as e:
         raise Stop("ffmpeg cannot read the picture of %s: %s. For the sound alone, hand over the sound as a file of its own" % (os.path.basename(f), str(e).strip().splitlines()[-1][-160:] if str(e).strip() else "no reason given"))
     z = np.fromfile(raw, np.uint8)
@@ -943,7 +951,7 @@ def bundle(to, names=True):
         shutil.copyfile(os.path.join(HERE, q), os.path.join(d, q))
     if not names and os.path.isfile(os.path.join(d, "names.npz")):
         os.remove(os.path.join(d, "names.npz"))
-    run_it = [sys.executable, "-I", os.path.join(d, "earmark.py")]
+    run_it = [sys.executable, "-I", "-B", os.path.join(d, "earmark.py")]                            # -B: leave no __pycache__ in the copy
     if subprocess.call(run_it + ["selftest"]):
         raise Stop("the copy in %s does not pass its own test" % d)
     print("earmark %s is in %s (%.1f MB). The app calls it like this and reads one line of JSON:\n  python3 -I %s FILE --json" % (VERSION, d, sum(os.path.getsize(os.path.join(d, q)) for q in os.listdir(d) if os.path.isfile(os.path.join(d, q))) / 1e6, os.path.join(d, "earmark.py")))

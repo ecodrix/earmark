@@ -59,7 +59,7 @@ FIX
 <h2>Long videos</h2>
 <div class="run">
 <p>Decoding every frame of an hour takes minutes. earmark reads long videos by their key frames instead and then looks closely where the file stores almost nothing, because that is where the picture is black or still. An hour in 1080p takes 66 seconds on two small cores.</p>
-<p>Across nine encodings (H.264, H.265, VP9, AV1 and MPEG-4) it found 109 of 117 black gaps and called none that was not there. The misses were short gaps, most of them in AV1. <code>--every-frame</code> reads every picture and found all 117.</p>
+<p>Across nine encodings (H.264, H.265, VP9, AV1 and MPEG-4) it found 109 of 117 black gaps and called none that was not there. The misses were short gaps, half of them in AV1. <code>--every-frame</code> reads every picture and found all 117.</p>
 </div>
 </section>
 

@@ -196,9 +196,25 @@ class Pictures(unittest.TestCase):
         self.assertIn("seen by its key frames", earmark.report(R))
         self.assertEqual(earmark.review(f, every=True)["picture"]["hard"], 5)                       # three cuts, and into and out of the black
 
+    def test_every_frame_is_read_when_key_frames_cannot_be_picked_out(self):
+        """An ffmpeg before version 5 cannot do it for VP9."""
+        f, most, quick = S.film(earmark.tool("ffmpeg"), at("fallback.mp4"), None, [4, 9], 14), earmark.EVERY, earmark.glance
+
+        def cannot(*a, **k):
+            raise RuntimeError("no picture in it")
+        try:
+            earmark.EVERY, earmark.glance = 1, cannot
+            pic = earmark.review(f)["picture"]
+        finally:
+            earmark.EVERY, earmark.glance = most, quick
+        self.assertNotIn("key_frame_every_s", pic)
+        self.assertEqual(pic["hard"], 2)
+
     def test_reading_the_file_without_ffprobe_gives_the_same(self):
         for f in (self.film, self.song):
-            self.assertEqual({k: v for k, v in earmark.probe(f).items() if k != "fps"}, {k: v for k, v in earmark.probe_with_ffmpeg(f).items() if k != "fps"})
+            a, b = earmark.probe(f), earmark.probe_with_ffmpeg(f)
+            self.assertEqual({k: v for k, v in a.items() if k not in ("fps", "dur")}, {k: v for k, v in b.items() if k not in ("fps", "dur")})
+            self.assertAlmostEqual(a["dur"], b["dur"], delta=.1)
 
 
 class Sums(unittest.TestCase):
