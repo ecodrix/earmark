@@ -11,6 +11,7 @@ The first version as a project of its own.
 - Sound effects: when they hit, so that the hit falls on the cut.
 - A whole folder at once, with the file that stands out.
 - For apps: `bundle`, an id and numbers on every fix, `--strict`, a Python package, safe with two calls at once.
-- Works with ffmpeg alone, without ffprobe, from version 4.1 on. `setup` fetches ffmpeg as well.
+- Works with ffmpeg alone, without ffprobe, from version 4.1 to 9. `setup` fetches ffmpeg as well.
+- Fixed: a video without a single cut could not be read with ffmpeg 7 and newer.
 - Two to three times faster on songs and long talk, half the memory.
 - The voice model and the instrument names are two files now. The second can be left out.

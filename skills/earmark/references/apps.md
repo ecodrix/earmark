@@ -50,7 +50,7 @@ print(earmark.report(r))          # the same as the command prints
 - Several files or a folder with `--json`: one line of JSON per file, each with its `path`.
 - The same file again is answered from disk in a tenth of a second. Other rules for the same file too: only the judgement runs again. `--fresh` measures anew. Results nobody asked about for 30 days are removed.
 - Two calls at once are safe. One call uses all cores for a moment, so run a long list one after the other: give it several files in one call.
-- Time on two small cores: a 30-second reel 3 to 5 s, a voice line under 1 s, a three-minute song 5 s, a 40-minute podcast 30 s and 900 MB of memory.
+- Time on two small cores: a 30-second reel 3 to 6 s, a voice line under 1 s, a three-minute song 5 s and 600 MB of memory, a 40-minute podcast 30 s and 1 GB.
 
 ## 3. What comes back
 

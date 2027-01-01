@@ -45,7 +45,7 @@ What it finds: loudness, peaks, dead air, late starts, speech cut off at the end
 
 ## Install
 
-It needs Python 3.8 or newer, numpy and ffmpeg. What is missing, `earmark setup` fetches into a private folder.
+It needs Python 3.8 or newer, numpy and ffmpeg, on Linux, Mac or Windows. What is missing, `earmark setup` fetches into a private folder. While this repository is private, the ways below work for people who have access to it.
 
 | For | Do |
 |---|---|
