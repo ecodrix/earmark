@@ -1000,6 +1000,20 @@ def close(f, R, opt=None):
     return part("view").close(types.SimpleNamespace(**globals()), f, R, os.path.join(outdir("close", f), "close.png"), opt)
 
 
+def mix(voice, music=None, sfx=(), to=None, settings=None, write=True, **how):
+    """Lays the music under a voice by one rule and writes the finished sound next to the voice, or the film with its new sound. The files given stay, and nothing
+    is written over. sfx: effects as (file, second, dB or None). how: under and up in dB, start (second of the music it begins at), at (second of the film it comes
+    in), loop. With write=False nothing is written. Returns a dict: file, done, curve (the gain of the music as [second, dB], for a program that mixes on its own
+    tracks), and now, the reading of the new file."""
+    return part("build").mix(types.SimpleNamespace(**globals()), voice, music, sfx, to, settings, write, **how)
+
+
+def shots(f, music=None, words=None, settings=None, **how):
+    """Where the cuts of a film go that is not made yet, from its voice and its music. how: longest (seconds a shot may last), fps, start and at as in mix().
+    Returns a dict: shots, each with from, to, why and what is said in it."""
+    return part("build").shots(types.SimpleNamespace(**globals()), f, music, words, settings, **how)
+
+
 def report(R, full=False, fixes=False):
     """The review as plain text, about twenty lines. full adds the bar by bar table, fixes leaves only what to repair."""
     return part("listen").report(R, full, fixes)
@@ -1093,7 +1107,7 @@ def many(files, go, as_json, mend=None):
 
 def as_line(R):
     """A reading as one line of JSON. What begins with an underscore is for this program only."""
-    hide = lambda q: {k: hide(v) if k in ("repair", "now", "voice", "plan") and isinstance(v, dict) else v for k, v in q.items() if k[0] != "_"}
+    hide = lambda q: {k: hide(v) if k in ("repair", "now", "voice", "plan", "mix") and isinstance(v, dict) else v for k, v in q.items() if k[0] != "_"}
     return json.dumps(hide(R), separators=(",", ":"), default=float)
 
 
@@ -1125,7 +1139,7 @@ def bundle(to, names=True):
     if os.path.realpath(d) == HERE:
         raise Stop("that is this very folder")
     os.makedirs(d, exist_ok=True)
-    for q in ("__init__.py", "earmark.py", "listen.py", "needs.py", "view.py", "view.html", "repair.py", "voice.npz", "LICENSES.md") + (("names.npz",) if names else ()):
+    for q in ("__init__.py", "earmark.py", "listen.py", "needs.py", "view.py", "view.html", "repair.py", "build.py", "voice.npz", "LICENSES.md") + (("names.npz",) if names else ()):
         shutil.copyfile(os.path.join(HERE, q), os.path.join(d, q))
     if not names and os.path.isfile(os.path.join(d, "names.npz")):
         os.remove(os.path.join(d, "names.npz"))
@@ -1174,9 +1188,50 @@ USAGE = """usage: earmark.py FILE or FOLDER ... [--for PURPOSE] [--config FILE o
                   [--repair | --repair=NEW_FILE | --repair=FOLDER/] [--plan] [--music MUSIC_FILE]
                   [--close] [--view | --view=PAGE.html | --view=FOLDER/] [--since OLDER_FILE] [--words CAPTIONS.srt or TRANSCRIPT.json]
                   [--ss S --t SECONDS] [--land SECOND] [--want bpm=92,key=Am,hit=12.4,end=30] [--song | --voice] [--every-frame]
+       earmark.py mix VOICE_OR_FILM [MUSIC] [--sfx EFFECT@SECOND] [--to NEW_FILE or FOLDER/] [--for PURPOSE] [--under DB] [--up DB] [--loop]
+                  [--music-from SECOND] [--music-at SECOND] [--plan] [--json] [--view]
+       earmark.py shots VOICE_OR_SOUND [MUSIC] [--words CAPTIONS.srt] [--for PURPOSE] [--shot LONGEST_SECONDS] [--fps N] [--json]
        earmark.py check FILE [--ss S --t SECONDS] | ab PLAIN SHAPED | captions VOICE_TRACK SUBS.srt | beats MUSIC [VIDEO]
        earmark.py selftest | setup | bundle DIR [--no-names] | purposes
 purposes: short, video, podcast, audiobook, tv, tv-us, song, take, loop, sound, study"""
+
+
+def made(a, opt, flag):
+    """The commands that make something new: mix and shots."""
+    files = a[1:]
+    if not 1 <= len(files) <= 2:
+        sys.exit(USAGE)
+    for f in files + [q.split("@")[0] for q in opt.get("sfx", [])]:
+        if not os.path.isfile(f):
+            raise Stop("not found: " + f)
+
+    def number(k, least=None):
+        try:
+            v = seconds(k, opt[k]) if k in ("music-from", "music-at") else float(opt[k])
+        except ValueError:
+            raise Stop("--%s wants a number, not %s" % (k, opt[k]))
+        if least is not None and v < least:
+            raise Stop("--%s wants at least %g, not %s" % (k, least, opt[k]))
+        return v
+    own = part("needs").settings(files[0], opt.get("config"), **{k: opt.get(k) for k in ("for", "ignore")})
+    place, E = {k: number(n, 0) for k, n in (("start", "music-from"), ("at", "music-at")) if n in opt}, types.SimpleNamespace(**globals())
+    if a[0] == "shots":
+        q = shots(files[0], files[1] if len(files) > 1 else None, opt.get("words"), own, longest=number("shot") if "shot" in opt else None, fps=number("fps", 1) if "fps" in opt else None, **place)
+        print(json.dumps(q, separators=(",", ":"), default=float) if flag["--json"] else part("build").shot_list(E, q))
+        return 0
+    sfx = []
+    for q in opt.get("sfx", []):                      # rain.wav@12.5 or rain.wav@12.5@-6
+        f, _, rest = q.partition("@")
+        t, _, db = rest.partition("@")
+        try:
+            sfx.append((f, float(t) if ":" not in t else seconds("sfx", t), float(db) if db else None))
+        except ValueError:
+            raise Stop("--sfx wants FILE@SECOND or FILE@SECOND@DB, as in rain.wav@12.5, not " + q)
+    q = mix(files[0], files[1] if len(files) > 1 else None, sfx, opt.get("to"), own, not flag["--plan"], loop=flag["--loop"], **{k: number(k) for k in ("under", "up") if k in opt}, **place)
+    if q["file"] and "view" in opt:
+        q["view"] = view(q["file"], q["now"], opt["view"])
+    print(as_line({"mix": q})[7:-1] if flag["--json"] else part("build").report(E, q) + ("\nVIEW " + q["view"] if q.get("view") else ""))
+    return 3 if flag["--strict"] and q["file"] and q["now"]["fix"] else 0
 
 
 def seconds(k, v):
@@ -1196,17 +1251,20 @@ def main():
         k, eq, v = sys.argv[i].partition("=")
         if k in ("--view", "--repair"):
             opt[k[2:]] = v or True
-        elif k in ("--ss", "--t", "--land", "--want", "--for", "--config", "--ignore", "--since", "--words", "--music"):
+        elif k in ("--ss", "--t", "--land", "--want", "--for", "--config", "--ignore", "--since", "--words", "--music", "--to", "--under", "--up", "--music-from", "--music-at", "--shot", "--fps", "--sfx"):
             if not eq:
                 i += 1
                 if i >= len(sys.argv):
                     sys.exit("%s wants a value\n%s" % (k, USAGE))
                 v = sys.argv[i]
-            opt[k[2:]] = "%g" % seconds(k[2:], v) if k in ("--ss", "--t", "--land") else v
+            if k == "--sfx":                          # one for every effect
+                opt.setdefault("sfx", []).append(v)
+            else:
+                opt[k[2:]] = "%g" % seconds(k[2:], v) if k in ("--ss", "--t", "--land") else v
         else:
             a.append(sys.argv[i])
         i += 1
-    flag = {k: k in a for k in ("--fresh", "--json", "--song", "--voice", "--full", "--strict", "--no-names", "--every-frame", "--fixes", "--close", "--plan")}
+    flag = {k: k in a for k in ("--fresh", "--json", "--song", "--voice", "--full", "--strict", "--no-names", "--every-frame", "--fixes", "--close", "--plan", "--loop")}
     a, fresh = [x for x in a if x not in flag], flag["--fresh"]
     if {"--version", "-v"} & set(a):
         print("earmark " + VERSION)
@@ -1225,6 +1283,8 @@ def main():
     if a[:1] == ["bundle"] and len(a) == 2:
         bundle(a[1], not flag["--no-names"])
         return 0
+    if a[:1] in (["mix"], ["shots"]) and not any(x.startswith("--") for x in a):
+        return made(a, opt, flag)
     need = {"check": 2, "ab": 3, "captions": 3, "beats": 2}
     if a[:1] == ["listen"]:                           # the old name of --full
         flag["--full"], a = True, a[1:]

@@ -492,6 +492,44 @@ def level_of(E, sound, sr, ch, filters=()):
     return dict(lufs=get(r"I:\s+(-?[\d.]+|-inf) LUFS", end), peak=get(r"Peak:\s+(-?[\d.]+|-inf) dBFS", end), rms=get(r"mean_volume: (-?[\d.]+|-inf) dB", t), high=high)
 
 
+def pressed(E, hear, sr, ch, is_, want, got, lim, roof):
+    """The last gain, and a limiter when the peaks would pass roof: the filters for ffmpeg, and the dB that are missing when the peaks stand too high for all
+    of it. is_ is what level_of() says of the sound, want the loudness asked for, counted as got says ("lufs" or "rms"), or None."""
+    G, short = want - is_[got] if want is not None else 0.0, 0.0
+    last = lambda g: ["volume=%.2fdB" % g] if abs(g) > .05 else []
+    tail = last(G)
+    if is_["peak"] + G > roof:
+        hard = lambda g: last(g) + ["aresample=%d" % (sr * 4), "alimiter=limit=%.4f:attack=3:release=60:level=0" % 10 ** ((lim - .2) / 20), "aresample=%d" % sr]
+        most = max(0.0, lim - is_["high"] + PRESS)    # a limiter that has to hold more flattens the sound: then the file stays quieter than asked
+        G = min(G, most) if G > 0 else G
+        for _ in range(6):                            # what the limiter takes off is given back
+            tail = hard(G)
+            miss = want - level_of(E, hear(), sr, ch, tail)[got] if want is not None else 0
+            if abs(miss) < .25 or G >= most and miss > 0:
+                break
+            G = min(most, G + 1.2 * miss)
+        short = miss if want is not None and miss > .5 else 0.0
+    return tail, short
+
+
+def written(E, a, hear, part, out, what="repaired"):
+    """ffmpeg writes the sound that hear() gives, under a name of its own first: a run that stops leaves no half file under the real one."""
+    with tempfile.TemporaryFile() as err:
+        w = subprocess.Popen(a, stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=err, **({"creationflags": 0x08000000} if E.WIN else {}))
+        try:
+            for x in hear():
+                w.stdin.write(x.astype("<f4").tobytes())
+            w.stdin.close()
+        except BrokenPipeError:
+            pass
+        if w.wait():
+            err.seek(0)
+            if os.path.exists(part):
+                os.remove(part)
+            raise E.Stop("ffmpeg could not write the %s file: %s" % (what, err.read().decode("utf-8", "replace").strip()[-300:]))
+    os.replace(part, out)
+
+
 def sound_codec(ext, q, ch):
     """Writes the sound as it came: same kind, same rate, never with less than before."""
     wide, was = .5 if ch == 1 else 1 if ch == 2 else 2, q["acodec"] or ""
@@ -562,10 +600,10 @@ def free(path):
     return next(q for q in [path] + ["%s-%d%s" % (stem, i, ext) for i in range(2, 10000)] if not os.path.exists(q))
 
 
-def target(E, f, video, to=None):
+def target(E, f, video, to=None, tag="repaired"):
     """Where the repaired file goes: next to the old one, or where it is wanted. What lies there stays, unless an earlier run wrote it from the same file.
     Returns the path, a question whether a file is such a one, and a way to remember those written now."""
-    ours = os.path.join(E.outdir("repaired", f), "last.json")
+    ours = os.path.join(E.outdir(tag, f), "last.json")
     stamp = lambda q: "%s|%d|%d" % (os.path.abspath(q), os.stat(q).st_size, os.stat(q).st_mtime_ns)
 
     def mine(q):
@@ -575,11 +613,11 @@ def target(E, f, video, to=None):
             return stamp(q) in json.load(fh)
     name, ext = os.path.splitext(os.path.basename(f))
     ext = ext.lower().lstrip(".")
-    auto = "%s-repaired.%s" % (name, ext if ext in (FILM if video else SOUND + FILM) else "mp4" if video else "m4a")
+    auto = "%s-%s.%s" % (name, tag, ext if ext in (FILM if video else SOUND + FILM) else "mp4" if video else "m4a")
     if to and not (to.endswith(("/", os.sep)) or os.path.isdir(to)):
         ext = os.path.splitext(to)[1].lower().lstrip(".")
         if ext not in (FILM if video else SOUND + FILM):
-            raise E.Stop("a repaired %s can be written as %s, not as %s" % ("film" if video else "sound file", ", ".join("." + q for q in (FILM if video else SOUND)), "." + ext if ext else os.path.basename(to)))
+            raise E.Stop("a %s %s can be written as %s, not as %s" % (tag, "film" if video else "sound file", ", ".join("." + q for q in (FILM if video else SOUND)), "." + ext if ext else os.path.basename(to)))
         if os.path.exists(to) and not mine(to):
             raise E.Stop("%s is there already, and nothing is written over. Take another name" % to)
         path = to
@@ -589,7 +627,7 @@ def target(E, f, video, to=None):
     folder = os.path.dirname(os.path.abspath(path))
     os.makedirs(folder, exist_ok=True)
     if not os.access(folder, os.W_OK):
-        raise E.Stop("nothing can be written into %s. Say where the repaired file goes: --repair=FOLDER/" % folder)
+        raise E.Stop("nothing can be written into %s. Say where the %s file goes: %s" % (folder, tag, "--repair=FOLDER/" if tag == "repaired" else "--to FOLDER/"))
     return path, mine, lambda paths: E.save(ours, json.dumps([stamp(q) for q in paths]))
 
 
@@ -676,20 +714,7 @@ def make(E, f, R, out, edits, music=None, mine=lambda q: False, texts=()):
         want = N["loudness"][1] if not N["loudness"][0] + .3 <= is_["lufs"] <= N["loudness"][2] - .3 else None
     elif was.get("lufs") is not None and is_["lufs"] > -90 and abs(is_["lufs"] - was["lufs"]) > 1 and any(e["do"] in ("copy_side", "flip_side", "gain") for e in can):
         want = was["lufs"]                            # no rule for it: then as loud as it was
-    G, short = want - is_[got] if want is not None else 0.0, 0.0
-    last = lambda g: ["volume=%.2fdB" % g] if abs(g) > .05 else []
-    tail = last(G)
-    if is_["peak"] + G > (lim if goal or want is not None else max(lim, min(0, (was.get("true_peak_db") or -1) + .3))):
-        hard = lambda g: last(g) + ["aresample=%d" % (sr * 4), "alimiter=limit=%.4f:attack=3:release=60:level=0" % 10 ** ((lim - .2) / 20), "aresample=%d" % sr]
-        most = max(0.0, lim - is_["high"] + PRESS)    # a limiter that has to hold more flattens the sound: then the file stays quieter than asked
-        G = min(G, most) if G > 0 else G
-        for _ in range(6):                            # what the limiter takes off is given back
-            tail = hard(G)
-            miss = want - level_of(E, hear(), sr, ch, tail)[got] if want is not None else 0
-            if abs(miss) < .25 or G >= most and miss > 0:
-                break
-            G = min(most, G + 1.2 * miss)
-        short = miss if want is not None and miss > .5 else 0.0
+    tail, short = pressed(E, hear, sr, ch, is_, want, got, lim, lim if goal or want is not None else max(lim, min(0, (was.get("true_peak_db") or -1) + .3)))
     frames = []
     if p["video"] and cuts:
         gone = "+".join("between(n,%d,%d)" % (K(a), K(b) - 1) for a, b in cuts)
@@ -707,20 +732,7 @@ def make(E, f, R, out, edits, music=None, mine=lambda q: False, texts=()):
     if q["cc"] and not cuts and ext == os.path.splitext(f)[1].lower().lstrip("."):
         a += ["-map", "1:s?", "-c:s", "copy"]
     a += (["-af", ",".join(tail)] if tail else []) + sound_codec(ext, q, ch) + ["-map_metadata", "1", "-map_metadata:s:a:0", "1:s:a:0", "-map_chapters", "-1" if cuts else "1"] + (["-movflags", "+faststart"] if ext in ("mp4", "m4a", "mov", "m4v") else []) + [part]
-    with tempfile.TemporaryFile() as err:
-        w = subprocess.Popen(a, stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=err, **({"creationflags": 0x08000000} if E.WIN else {}))
-        try:
-            for x in hear():
-                w.stdin.write(x.astype("<f4").tobytes())
-            w.stdin.close()
-        except BrokenPipeError:
-            pass
-        if w.wait():
-            err.seek(0)
-            if os.path.exists(part):
-                os.remove(part)
-            raise E.Stop("ffmpeg could not write the repaired file: " + err.read().decode("utf-8", "replace").strip()[-300:])
-    os.replace(part, out)
+    written(E, a, hear, part, out)
     if want is not None and not goal:                 # nobody asked for it, but the other repairs had moved it out of its limits
         can = can + [dict({"do": "level", "peak_db": lim, "for": ["loudness"]}, **({"rms_db": want} if got == "rms" else {"lufs": want}))]
     if short:                                         # told, so that nobody looks for the missing dB
