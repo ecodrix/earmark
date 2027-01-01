@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Do your cuts land on the beat? Check a video | earmark</title>
+<meta name="description" content="Check whether the cuts of a video land on the beat and whether the drop is answered on screen. Often one slide of the music repairs all of them at once. Free and offline.">
+<link rel="canonical" href="https://ecodrix.github.io/earmark/cuts-on-the-beat/">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="earmark">
+<meta property="og:title" content="Do your cuts land on the beat? Check a video | earmark">
+<meta property="og:description" content="Check whether the cuts of a video land on the beat and whether the drop is answered on screen. Often one slide of the music repairs all of them at once. Free and offline.">
+<meta property="og:url" content="https://ecodrix.github.io/earmark/cuts-on-the-beat/">
+<meta property="og:image" content="https://ecodrix.github.io/earmark/og.png">
+<meta property="og:image:width" content="1280">
+<meta property="og:image:height" content="640">
+<meta property="og:image:alt" content="A waveform with four red flags on the seconds where something is wrong">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#ffd84a" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#1d2560" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="../icon.svg" type="image/svg+xml">
+<link rel="preload" href="../fonts/head.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="../fonts/text.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../style.css">
+<script src="../page.js" type="module"></script>
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"TechArticle","headline":"Do your cuts land on the beat?","description":"Check whether the cuts of a video land on the beat and whether the drop is answered on screen. Often one slide of the music repairs all of them at once. Free and offline.","url":"https://ecodrix.github.io/earmark/cuts-on-the-beat/","datePublished":"2027-01-01","dateModified":"2027-01-01","author":{"@type":"Organization","name":"ECODrIx","url":"https://ecodrix.com"},"publisher":{"@type":"Organization","name":"ECODrIx","url":"https://ecodrix.com"},"about":{"@id":"https://ecodrix.github.io/earmark/#earmark"}},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"earmark","item":"https://ecodrix.github.io/earmark/"},{"@type":"ListItem","position":2,"name":"Do your cuts land on the beat?","item":"https://ecodrix.github.io/earmark/cuts-on-the-beat/"}]}]}</script>
+</head>
+<body>
+<a class="skip" href="#text">Skip to the text</a>
+<header class="top">
+<nav class="bar" aria-label="Pages">
+<a class="name" href="../"><svg viewBox="0 0 32 32" aria-hidden="true"><path fill="var(--paper)" d="M3 2h18l8 8v20H3z"/><path fill="var(--ink)" d="M21 2v8h8zM7 17h3v6H7zM12 12h3v14h-3zM17 15h3v9h-3zM22 18h3v4h-3z"/></svg>earmark</a>
+<a href="../#guides">Guides</a>
+<a class="less" href="../#install">Install</a>
+<a href="https://github.com/ecodrix/earmark">GitHub</a>
+</nav>
+<div>
+<h1>Do your cuts land on the beat?</h1>
+<p class="lead">People notice when sound comes 45 ms before the picture or 125 ms after it. Inside that window a cut feels right. Most videos that feel off are not full of bad cuts: the whole music track sits a little early or late, and one slide repairs them all.</p>
+</div>
+</header>
+<main id="text">
+
+<section>
+<h2>Check a video</h2>
+<div class="run">
+<div class="code has-copy"><pre><code>earmark reel.mp4 --for short</code></pre></div>
+<p>In this test video every cut comes 200 ms after the beat:</p>
+<div class="sheet read"><pre><code>EARMARK reel.mp4  0:45.0  music, nobody talks. Checked as short
+FIX
+1 PICTURE MISSES THE DROP at 0:22.5. Move the music 0.20 s later: then 10/10 on beat, 1/1 big moments together.
+PICTURE 10 changes, 10 of them hard cuts, stands still 50% of the time (slides, a screen or a cover?). On the beat 0/10 (chance 36%). Big moments the picture answers: 0/1, not at 0:22.5</code></pre></div>
+<p>None of ten cuts is on the beat, and the picture changes too late for the drop. Move the music by 0.20 s and all ten land, the drop too. The chance tells what random cuts would score: 4 of 10 with a chance of 36% means nothing.</p>
+<p>The window of 45 and 125 ms is from the broadcasting recommendation <a href="https://www.itu.int/dms_pubrec/itu-r/rec/bt/R-REC-BT.1359-1-199811-I!!PDF-E.pdf">ITU-R BT.1359</a>.</p>
+</div>
+</section>
+
+<section>
+<h2>Put the drop on your big moment</h2>
+<div class="run">
+<p>You have a logo that lands at 12.4 seconds and a track with a drop. Ask where the track has to start:</p>
+<div class="code has-copy"><pre><code>earmark track.wav --land 12.4</code></pre></div>
+<div class="code"><pre><code>To land the drop on 12.40 s of the video: start the music file at 10.83 s.</code></pre></div>
+<p>The rest of the reading tells the track as a story, so you know which part carries which scene: where tension builds, where the drop comes, where it pulls back and how it ends.</p>
+</div>
+</section>
+
+<section>
+<h2>A beat grid for your editor or script</h2>
+<div class="run">
+<div class="code has-copy"><pre><code>earmark beats track.wav</code></pre></div>
+<div class="code"><pre><code>{"bpm":124.5,"pulse":0.87,"period":0.48386,"first":0.25,"strength":2.2,"duration":80.419,"cuts":[],"soft_cuts":[]}</code></pre></div>
+<p>Beats fall at <code>first + n * period</code> seconds, here 0.25, 0.73, 1.22 and so on. <code>bpm</code> is null when the track has no steady beat to cut to.</p>
+</div>
+</section>
+
+<section>
+<h2>What it cannot judge</h2>
+<div class="run">
+<p>A cut beside the beat can be meant: before the beat it pushes, on the "and" it swings. earmark only speaks up when all cuts miss by the same amount, or when the picture ignores the biggest moment of the music. In a video over ten minutes it does not time the cuts unless you add <code>--every-frame</code>.</p>
+</div>
+</section>
+
+<section>
+<h2>More guides</h2>
+<div class="run">
+<ul class="links">
+<li><a href="../can-claude-listen-to-audio/">Can Claude listen to audio? <span>What works for Claude Code and sound files, and what does not</span></a></li>
+<li><a href="../podcast-loudness-check/">Check a podcast episode <span>Loudness in LUFS, silence, two voices at two levels</span></a></li>
+<li><a href="../acx-audiobook-check/">ACX check for audiobooks <span>RMS, peak, noise floor and room tone, chapter by chapter</span></a></li>
+<li><a href="../black-frames-freeze-silence/">Black frames, freezes and silence <span>A last look at an export, by hand or in a script</span></a></li>
+<li><a href="../music-under-voice-level/">How loud should music be under a voice? <span>The level that works, and how to find the sentence that drowns</span></a></li>
+</ul>
+</div>
+</section>
+</main>
+
+<footer>
+<div>
+<p>earmark 3.1 by <a href="https://ecodrix.com">ECODrIx</a>. Free under the MIT licence.</p>
+<p><a href="https://github.com/ecodrix/earmark">Code</a></p>
+<p><a href="https://github.com/ecodrix/earmark/releases">Releases</a></p>
+<p><a href="https://github.com/ecodrix/earmark/issues">Tell us what it got wrong</a></p>
+</div>
+</footer>
+</body>
+</html>

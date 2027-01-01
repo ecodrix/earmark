@@ -1,0 +1,5 @@
+EARMARK export.mp4  0:45.0  music, nobody talks. Checked as video
+FIX
+1 DEAD AIR 3.2 s at 0:18.2. Close the gap, or let the music carry it.
+2 BLACK PICTURE 0.5 s at 0:12.4. If it is not planned, something did not load there.
+3 PICTURE STANDS STILL 13.0 s at 0:32.0. If it is not planned, add movement or cut.

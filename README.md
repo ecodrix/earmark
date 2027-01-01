@@ -1,6 +1,12 @@
-# earmark
+# earmark: check audio and video files, know what to repair and at which second
 
-Ears and eyes for agents, scripts and apps. Give it a sound or video file, get back what to repair and when.
+[![tests](https://github.com/ecodrix/earmark/actions/workflows/test.yml/badge.svg)](https://github.com/ecodrix/earmark/actions/workflows/test.yml) [![MIT licence](https://img.shields.io/badge/licence-MIT-171d4f)](LICENSE) [![release](https://img.shields.io/github/v/release/ecodrix/earmark?color=171d4f)](https://github.com/ecodrix/earmark/releases)
+
+Ears and eyes for AI agents, scripts and creators. Give earmark a sound or video file and it lists what is wrong: dead air, music over the voice, loudness (LUFS), hum, noise, black frames, cuts beside the beat. It also tells the music as a story: tempo, key, chords, where the drop is. It works as a skill in Claude Code, Codex and Cursor, as a command, and inside your own app. Everything runs on your machine with ffmpeg and numpy.
+
+[![A waveform with four flags on the seconds where something is wrong](docs/og.png)](https://ecodrix.github.io/earmark/)
+
+**[Hear it on a clip with four mistakes](https://ecodrix.github.io/earmark/)**
 
 ```
 $ earmark reel.mp4
@@ -20,9 +26,30 @@ YOUR EAR
 0:21.0 voice is closest to the music here, is every word clear?
 ```
 
-![The same file as one picture: film frames, events, parts, loudness, drums, voice, chords and notes on one time axis](docs/map.png)
+## Install
 
-It runs on your machine with ffmpeg and numpy. Nothing is uploaded, no key is needed.
+| For | Do |
+|---|---|
+| Claude Code | `/plugin marketplace add ecodrix/earmark`, then `/plugin install earmark@ecodrix-earmark` |
+| Codex, Cursor and other agents | `npx skills add ecodrix/earmark` |
+| A terminal | `pipx install "earmark[ffmpeg] @ git+https://github.com/ecodrix/earmark"` |
+| Claude app | Add `earmark.skill` from the [releases](https://github.com/ecodrix/earmark/releases) as a skill |
+| Your own app | [One command copies it in](#put-it-in-an-app) |
+
+It needs Python 3.8 or newer, numpy and ffmpeg, on Linux, Mac or Windows. What is missing, `earmark setup` fetches into a private folder. Once per machine: `earmark selftest`.
+
+## What it finds
+
+| In | Faults it names, with the second |
+|---|---|
+| Voice | Dead air, a late start, speech cut off at the end, one line or one person quieter than the rest, mains hum, noise |
+| Voice and music | Music that crowds the voice, all the way or under one sentence. Music that is lost on a phone |
+| Level | Loudness in LUFS or dB RMS, true peak, sound on one side only, left and right that cancel out |
+| Music | Loops that do not join, big moments that are only bass |
+| Picture | Black frames, frozen pictures, cuts beside the beat, a drop the picture misses, the wrong size or length |
+| A folder | One line per file, and the one that is louder or quieter than the others |
+
+It ends with up to four places where a person should listen, and says what it did not judge.
 
 ## It adapts to the file
 
@@ -31,8 +58,10 @@ Two seconds of silence are a fault in a reel and normal in an audiobook. Say wha
 `short` `video` `podcast` `audiobook` `tv` `tv-us` `song` `take` `loop` `sound` `study`
 
 ```bash
-earmark episode.mp3 --for podcast
-earmark takes/                       # a whole folder, one line per file, and which one stands out
+earmark episode.mp3 --for podcast      # -16 LUFS, voices at one level, no long gaps
+earmark chapter-01.wav --for audiobook # the ACX rules: RMS, peak, noise floor, room tone
+earmark takes/                         # a whole folder, one line per file
+earmark reel.mp4 --fixes               # after a repair: only what is still wrong
 ```
 
 Your own rules go into an `earmark.json` in the project:
@@ -41,21 +70,16 @@ Your own rules go into an `earmark.json` in the project:
 { "for": "podcast", "loudness": [-18, -15], "pause": 4, "ignore": ["two_levels"] }
 ```
 
-What it finds: loudness, peaks, dead air, late starts, speech cut off at the end, hum, noise, music that crowds the voice or is lost on a phone, two people at two levels, sound on one side only, black or frozen pictures, cuts beside the beat, a drop the picture misses, loops that do not join. [Every purpose, setting and fix](skills/earmark/references/purposes.md)
+[Every purpose, setting and fix](skills/earmark/references/purposes.md)
 
-## Install
+## Guides
 
-It needs Python 3.8 or newer, numpy and ffmpeg, on Linux, Mac or Windows. What is missing, `earmark setup` fetches into a private folder. While this repository is private, the ways below work for people who have access to it.
-
-| For | Do |
-|---|---|
-| Claude Code | `/plugin marketplace add ecodrix/earmark`, then `/plugin install earmark@ecodrix-earmark` |
-| Claude app | Upload `earmark.skill` as a skill: from the [releases](../../releases), or packed from here with `cd skills && zip -r ../earmark.skill earmark` |
-| Codex, Cursor and other agents | `npx skills add ecodrix/earmark` |
-| A terminal | `pipx install "earmark[ffmpeg] @ git+https://github.com/ecodrix/earmark"` |
-| Inside your app | Next section |
-
-Once per machine: `earmark selftest`.
+- [Can Claude listen to audio or watch video?](https://ecodrix.github.io/earmark/can-claude-listen-to-audio/)
+- [Check a podcast episode before you publish: LUFS, dead air, uneven voices](https://ecodrix.github.io/earmark/podcast-loudness-check/)
+- [ACX check: is your audiobook chapter ready?](https://ecodrix.github.io/earmark/acx-audiobook-check/)
+- [Find black frames, frozen pictures and silence in a video](https://ecodrix.github.io/earmark/black-frames-freeze-silence/)
+- [How loud should music be under a voice?](https://ecodrix.github.io/earmark/music-under-voice-level/)
+- [Do your cuts land on the beat?](https://ecodrix.github.io/earmark/cuts-on-the-beat/)
 
 ## Put it in an app
 
@@ -71,26 +95,36 @@ const { fix, your_ear } = JSON.parse(stdout);
 // fix[0] = { id: "missed_moment", at: 9.6, what: "PICTURE MISSES THE DROP at 0:09.6", do: "Move the music 0.22 s later ...", move_s: 0.22 }
 ```
 
-Every fix has an id and the numbers to act on, for a button or for another language. [All of it, with Python, exit codes and what to ship](skills/earmark/references/apps.md)
+Every fix has an id and the numbers to act on, for a button or for another language. In a build, `--strict` ends with code 3 when something needs repair. [All of it, with Python, exit codes and what to ship](skills/earmark/references/apps.md)
+
+## How fast, how right
+
+| File | Time on two small cores |
+|---|---|
+| A line of voice-over | under 1 s |
+| A 36-second reel in 1080p | 4 s |
+| A 42-minute podcast | 26 s |
+| An hour of 1080p video | 66 s |
+| The same file again | 0.1 s |
+
+Measured on files with a known answer: 176 songs, voices in Telugu, Hindi and English, hundreds of mixes. [Test scores, the weak ones too](skills/earmark/references/music.md#6-how-good-it-is)
+
+One picture of the whole file comes with every reading, film frames, events, loudness, drums, voice, chords and notes on one time axis:
+
+![The same reel as one picture: film frames, events, parts, loudness, drums, voice, chords and notes on one time axis](docs/map.png)
 
 ## What it cannot do
 
 - Hear words or pronunciation. Use speech-to-text for that.
-- Say whether it is good, natural or right for the story. It gives a person the few seconds to listen to.
+- Say whether it is good, natural or right for the story.
 - Know what you meant. Black, silence and a held picture can be on purpose.
-
-How often it is right, measured on files with a known answer: [test scores](skills/earmark/references/music.md#6-how-good-it-is).
 
 ## Work on it
 
-```bash
-python -m unittest discover tests     # about a minute, every test sound is made from formulas
-```
-
-The folder `skills/earmark` is the whole program and what gets installed. The rest of the repository is for people who change it.
-
-A new version: raise `VERSION` in `earmark.py` and `version` in `.claude-plugin/plugin.json`, write it into `CHANGELOG.md`, then `git tag v3.1 && git push --tags`. GitHub packs `earmark.skill` and makes the release.
+It said something wrong about your file? [Tell us](https://github.com/ecodrix/earmark/issues/new/choose), that helps most. Code, tests and how a version is made: [CONTRIBUTING.md](CONTRIBUTING.md). The website is built from `site/` with `python3 site/build.py`.
 
 ## Licence
 
-© 2027 ECODrIx. No licence has been chosen yet, so all rights are reserved for now. The two small models inside have licences of their own: [LICENSES.md](skills/earmark/scripts/LICENSES.md).
+[MIT](LICENSE), © 2027 [ECODrIx](https://ecodrix.com). You may use it at work, change it and sell what you build with it. The two small models inside have licences of their own, MIT and ISC: [LICENSES.md](skills/earmark/scripts/LICENSES.md). The typeface of the website is Recursive, under the [SIL Open Font License](docs/fonts/OFL.txt). The voice in its demo clip is Kokoro, the music is made from formulas.
+
+This is not the Elixir Markdown parser of the same name.

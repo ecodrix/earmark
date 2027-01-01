@@ -362,6 +362,18 @@ class Repository(unittest.TestCase):
         with open(os.path.join(ROOT, "CHANGELOG.md"), encoding="utf-8") as fh:
             self.assertIn("## " + earmark.VERSION, fh.read())
 
+    def test_the_website_is_built_from_its_pages(self):
+        r = subprocess.run([sys.executable, os.path.join(ROOT, "site", "build.py"), "--check"], capture_output=True, encoding="utf-8")
+        self.assertEqual(r.returncode, 0, r.stderr)
+
+    def test_links_inside_the_repository_lead_somewhere(self):
+        import glob
+        import re
+        for page in [os.path.join(ROOT, q) for q in ("README.md", "CONTRIBUTING.md", "SECURITY.md")] + glob.glob(os.path.join(SKILL, "**", "*.md"), recursive=True):
+            with open(page, encoding="utf-8") as fh:
+                for to in re.findall(r"\]\((?!http|#|mailto)([^)#]+)", fh.read()):
+                    self.assertTrue(os.path.exists(os.path.join(os.path.dirname(page), to)), (page, to))
+
     def test_the_skill_page_is_short_and_points_at_real_files(self):
         import re
         with open(os.path.join(SKILL, "SKILL.md"), encoding="utf-8") as fh:

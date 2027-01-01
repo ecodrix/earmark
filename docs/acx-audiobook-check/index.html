@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ACX check: is your audiobook chapter ready? | earmark</title>
+<meta name="description" content="ACX wants -23 to -18 dB RMS, peaks of -3 dB at most and a noise floor of -60 dB or lower. How to check every chapter on your own computer before you submit.">
+<link rel="canonical" href="https://ecodrix.github.io/earmark/acx-audiobook-check/">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="earmark">
+<meta property="og:title" content="ACX check: is your audiobook chapter ready? | earmark">
+<meta property="og:description" content="ACX wants -23 to -18 dB RMS, peaks of -3 dB at most and a noise floor of -60 dB or lower. How to check every chapter on your own computer before you submit.">
+<meta property="og:url" content="https://ecodrix.github.io/earmark/acx-audiobook-check/">
+<meta property="og:image" content="https://ecodrix.github.io/earmark/og.png">
+<meta property="og:image:width" content="1280">
+<meta property="og:image:height" content="640">
+<meta property="og:image:alt" content="A waveform with four red flags on the seconds where something is wrong">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#ffd84a" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#1d2560" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="../icon.svg" type="image/svg+xml">
+<link rel="preload" href="../fonts/head.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="../fonts/text.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../style.css">
+<script src="../page.js" type="module"></script>
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"TechArticle","headline":"ACX check: is your audiobook chapter ready?","description":"ACX wants -23 to -18 dB RMS, peaks of -3 dB at most and a noise floor of -60 dB or lower. How to check every chapter on your own computer before you submit.","url":"https://ecodrix.github.io/earmark/acx-audiobook-check/","datePublished":"2027-01-01","dateModified":"2027-01-01","author":{"@type":"Organization","name":"ECODrIx","url":"https://ecodrix.com"},"publisher":{"@type":"Organization","name":"ECODrIx","url":"https://ecodrix.com"},"about":{"@id":"https://ecodrix.github.io/earmark/#earmark"}},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"earmark","item":"https://ecodrix.github.io/earmark/"},{"@type":"ListItem","position":2,"name":"ACX check for audiobooks","item":"https://ecodrix.github.io/earmark/acx-audiobook-check/"}]}]}</script>
+</head>
+<body>
+<a class="skip" href="#text">Skip to the text</a>
+<header class="top">
+<nav class="bar" aria-label="Pages">
+<a class="name" href="../"><svg viewBox="0 0 32 32" aria-hidden="true"><path fill="var(--paper)" d="M3 2h18l8 8v20H3z"/><path fill="var(--ink)" d="M21 2v8h8zM7 17h3v6H7zM12 12h3v14h-3zM17 15h3v9h-3zM22 18h3v4h-3z"/></svg>earmark</a>
+<a href="../#guides">Guides</a>
+<a class="less" href="../#install">Install</a>
+<a href="https://github.com/ecodrix/earmark">GitHub</a>
+</nav>
+<div>
+<h1>ACX check: is your audiobook chapter ready?</h1>
+<p class="lead">A chapter for ACX and Audible has to sit between -23 and -18 dB RMS, peak at -3 dB or lower and stay at -60 dB RMS or lower where nobody speaks. A file may last up to 120 minutes, with no more than 5 seconds of room tone at each end. One command checks all of it.</p>
+</div>
+</header>
+<main id="text">
+
+<section>
+<h2>The rules</h2>
+<div class="run">
+<div class="rows"><table class="stack">
+<thead><tr><th>Rule</th><th>Limit</th><th>In the reading</th></tr></thead>
+<tbody>
+<tr><th scope="row">Loudness</th><td data-l="Limit">-23 to -18 dB RMS</td><td data-l="Line">SOUND, first number</td></tr>
+<tr><th scope="row">Peak</th><td data-l="Limit">-3 dB or lower</td><td data-l="Line">SOUND, peak</td></tr>
+<tr><th scope="row">Noise floor</th><td data-l="Limit">-60 dB RMS or lower</td><td data-l="Line">SOUND, quietest half second</td></tr>
+<tr><th scope="row">Room tone at each end</th><td data-l="Limit">1 to 5 seconds, never more than 5</td><td data-l="Line">FIX, when it is more</td></tr>
+<tr><th scope="row">Length of a file</th><td data-l="Limit">120 minutes</td><td data-l="Line">FIX, when it is more</td></tr>
+</tbody>
+</table></div>
+<p>The full list is on the <a href="https://help.acx.com/s/article/acx-audio-submission-requirements">ACX help page</a>. It also covers things no meter sees, such as credits, one chapter per file and human narration.</p>
+</div>
+</section>
+
+<section>
+<h2>Check a chapter</h2>
+<div class="run">
+<div class="code has-copy"><pre><code>earmark chapter-01.wav --for audiobook</code></pre></div>
+<p>A test chapter, recorded too quietly in a room that is not quite still:</p>
+<div class="sheet read"><pre><code>EARMARK chapter-01.wav  0:40.9  only talking, no music. Checked as audiobook
+FIX
+1 7.1 s OF NOTHING AT THE END. Trim it.
+2 NOISE FLOOR -54 dB RMS, must be -60 or lower. Use a quieter room or light noise reduction, then measure again.
+3 LOUDNESS -26.4 dB RMS, wanted -23 to -18. Raise it 6 dB, limiter at -3.5.
+SOUND -26.4 dB RMS (wants -23 to -18), quietest half second -54 dB, -25.7 LUFS, peak -7.9 dBTP, mono
+VOICE talks 71% of the time, longest pause 0.8 s at 0:27.6, pitch 137 Hz moving 113 to 170. Between the words: no notes, just noise 26 dB under
+YOUR EAR
+0:01.2 does the first line grab you?
+NOT JUDGED words and pronunciation, how natural the voice is</code></pre></div>
+<p>For a whole book give it the folder: <code>earmark book/ --for audiobook</code>. Every chapter gets its line, and you see which one does not match the others.</p>
+</div>
+</section>
+
+<section>
+<h2>Repair in this order</h2>
+<div class="run">
+<ol>
+<li><strong>Noise first.</strong> Raising the level raises the noise by the same amount. Here 6 dB more would lift the floor from -54 to -48.</li>
+<li><strong>Then the level.</strong> Raise it until the middle of the range, about -20 dB RMS, with a limiter that holds the peaks under -3.</li>
+<li><strong>Then the ends.</strong> Cut the room tone to between 1 and 5 seconds. Keep real room tone, not digital silence.</li>
+</ol>
+<p>For the level, ffmpeg does it in one line. 0.668 is -3.5 dB:</p>
+<div class="code has-copy"><pre><code>ffmpeg -i chapter-01.wav -af "volume=6dB,alimiter=limit=0.668:level=disabled" chapter-01-louder.wav</code></pre></div>
+<p>Then run the check again. <code>--fixes</code> prints only what is still wrong.</p>
+</div>
+</section>
+
+<section>
+<h2>With ffmpeg alone</h2>
+<div class="run">
+<div class="code has-copy"><pre><code>ffmpeg -hide_banner -nostats -i chapter-01.wav -af astats=length=0.5:measure_perchannel=none -f null -</code></pre></div>
+<p><code>RMS level dB</code> is the loudness ACX means, <code>Peak level dB</code> the peak. <code>RMS trough dB</code> is the quietest half second, which is close to the noise floor.</p>
+</div>
+</section>
+
+<section>
+<h2>More guides</h2>
+<div class="run">
+<ul class="links">
+<li><a href="../can-claude-listen-to-audio/">Can Claude listen to audio? <span>What works for Claude Code and sound files, and what does not</span></a></li>
+<li><a href="../podcast-loudness-check/">Check a podcast episode <span>Loudness in LUFS, silence, two voices at two levels</span></a></li>
+<li><a href="../black-frames-freeze-silence/">Black frames, freezes and silence <span>A last look at an export, by hand or in a script</span></a></li>
+<li><a href="../music-under-voice-level/">How loud should music be under a voice? <span>The level that works, and how to find the sentence that drowns</span></a></li>
+<li><a href="../cuts-on-the-beat/">Do your cuts land on the beat? <span>Cuts against the music, and the one slide that repairs them</span></a></li>
+</ul>
+</div>
+</section>
+</main>
+
+<footer>
+<div>
+<p>earmark 3.1 by <a href="https://ecodrix.com">ECODrIx</a>. Free under the MIT licence.</p>
+<p><a href="https://github.com/ecodrix/earmark">Code</a></p>
+<p><a href="https://github.com/ecodrix/earmark/releases">Releases</a></p>
+<p><a href="https://github.com/ecodrix/earmark/issues">Tell us what it got wrong</a></p>
+</div>
+</footer>
+</body>
+</html>

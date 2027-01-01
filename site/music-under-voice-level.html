@@ -1,0 +1,73 @@
+title: How loud should music be under a voice? | earmark
+description: Keep the voice 15 to 20 dB above the music. How to measure it in a finished mix, find the one sentence the music drowns, and lower the music only there.
+heading: How loud should music be under a voice?
+short: How loud should music be under a voice?
+about: The level that works, and how to find the sentence that drowns
+date: 2027-01-01
+order: 5
+
+<header class="top">
+{{bar}}
+<div>
+<h1>How loud should music be under a voice?</h1>
+<p class="lead">Keep the voice 15 to 20 dB above the music while somebody speaks. Under 10 dB the words get hard to follow. And when the music sits more than 28 dB below the voice on a phone, people there will not notice that there is any.</p>
+</div>
+</header>
+<main id="text">
+
+<section>
+<h2>Where the numbers come from</h2>
+<div class="run">
+<div class="rows"><table class="stack">
+<thead><tr><th>Voice over music</th><th>What it means</th></tr></thead>
+<tbody>
+<tr><th scope="row">20 dB or more</th><td>What the accessibility guidelines ask for, so that people who are hard of hearing can follow. <a href="https://www.w3.org/WAI/WCAG22/Understanding/low-or-no-background-audio">WCAG 1.4.7</a></td></tr>
+<tr><th scope="row">15 to 20 dB</th><td>Comfortable. The music is there and nobody has to work</td></tr>
+<tr><th scope="row">10 to 15 dB</th><td>Lively, as in many reels. Fine for short sentences</td></tr>
+<tr><th scope="row">Under 10 dB</th><td>The music crowds the voice. earmark calls it a fault</td></tr>
+</tbody>
+</table></div>
+<p>Only the first row is a standard. The others are working values from finished mixes. Change them in your settings if you like it closer.</p>
+</div>
+</section>
+
+<section>
+<h2>The average hides the bad sentence</h2>
+<div class="run">
+<p>Most mixes are fine on the whole and wrong in one place: the chorus comes in and one sentence drowns. So earmark compares each sentence with the others. From <a href="../">the clip on the start page</a>:</p>
+{{reading clip 5}}
+<p>In tests with 4,087 good sentences it called none of them. It finds about six in ten of the drowned ones, so a clean reading is a good sign and not a promise.</p>
+</div>
+</section>
+
+<section>
+<h2>Measure a finished mix</h2>
+<div class="run">
+<p>You do not need the separate tracks. It reads the music from the gaps between the words.</p>
+{{code sh}}
+earmark reel.mp4 --for short
+{{end}}
+<p>Look at the VOICE line: "17 dB over the music (31 on a phone)". The second number is for a phone speaker, which plays almost no bass. When the two are far apart, your music is mostly low notes. Turning it up muddies the voice and still does not reach the phone. Choose music with higher notes.</p>
+</div>
+</section>
+
+<section>
+<h2>Make room for the voice</h2>
+<div class="run">
+<p>Lower the music while somebody speaks and let it come back in the pauses. With the two tracks, ffmpeg does it in one line:</p>
+{{code sh}}
+ffmpeg -i voice.wav -i music.wav -filter_complex \
+  "[0:a]asplit[v][key];[1:a][key]sidechaincompress=threshold=0.03:ratio=8:attack=20:release=400[bed];[v][bed]amix=inputs=2:normalize=0:duration=first" \
+  mix.wav
+{{end}}
+<p>Then check the mix again. <code>earmark mix.wav --for short --fixes</code> prints only what is still wrong.</p>
+</div>
+</section>
+
+<section>
+<h2>More guides</h2>
+<div class="run">
+{{guides}}
+</div>
+</section>
+</main>

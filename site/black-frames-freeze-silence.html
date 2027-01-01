@@ -1,0 +1,68 @@
+title: Find black frames, freezes and silence in a video | earmark
+description: One command lists every black frame, frozen picture and silence in a video with its second. Free, offline, an hour of video in about a minute. With plain ffmpeg too.
+heading: Find black frames, frozen pictures and silence in a video
+short: Black frames, freezes and silence
+about: A last look at an export, by hand or in a script
+date: 2027-01-01
+order: 4
+
+<header class="top">
+{{bar}}
+<div>
+<h1>Find black frames, frozen pictures and silence in a video</h1>
+<p class="lead">A clip that did not load leaves a black gap. A stuck render leaves a still picture. A muted track leaves a hole. Nobody wants to watch an hour of video to find half a second, so let one command look for it before you upload.</p>
+</div>
+</header>
+<main id="text">
+
+<section>
+<h2>Check an export</h2>
+<div class="run">
+{{code sh}}
+earmark export.mp4 --for video
+{{end}}
+<p>A 45-second test video with three faults put in on purpose:</p>
+{{reading export}}
+<p>Each fault has its second and a next step. A picture that stands still most of the time, as slides or a cover do, is not called a fault. Neither are short fades at the start and the end.</p>
+</div>
+</section>
+
+<section>
+<h2>Long videos</h2>
+<div class="run">
+<p>Decoding every frame of an hour takes minutes. earmark reads long videos by their key frames instead and then looks closely where the file stores almost nothing, because that is where the picture is black or still. An hour in 1080p takes 66 seconds on two small cores.</p>
+<p>Across nine encodings (H.264, H.265, VP9, AV1 and MPEG-4) it found 109 of 117 black gaps and called none that was not there. The misses were short gaps, most of them in AV1. <code>--every-frame</code> reads every picture and found all 117.</p>
+</div>
+</section>
+
+<section>
+<h2>Stop a bad export in a script</h2>
+<div class="run">
+<p>With <code>--strict</code> the command ends with code 3 when something needs repair. A render script or a build can stop right there:</p>
+{{code sh}}
+earmark export.mp4 --for video --strict || exit 1
+{{end}}
+<p>Want only some of the checks? Leave out the rest by name: <code>--ignore loudness,still</code>. For a program there is <code>--json</code>.</p>
+</div>
+</section>
+
+<section>
+<h2>With ffmpeg alone</h2>
+<div class="run">
+<p>ffmpeg has a filter for each of the three:</p>
+{{code sh}}
+ffmpeg -hide_banner -nostats -i export.mp4 \
+  -vf "blackdetect=d=0.2:pix_th=0.10:pic_th=0.9995,freezedetect=n=-60dB:d=5" \
+  -af "silencedetect=noise=-40dB:d=2" -f null - 2>&1 | grep -E "black_|freeze_|silence_"
+{{end}}
+<p>Mind <code>pic_th</code>. By default 98% of dark pixels are enough to call a picture black. In our test video that made 6.5 seconds of a dark blue scene black. With 0.9995 one word of white text is enough to clear it.</p>
+</div>
+</section>
+
+<section>
+<h2>More guides</h2>
+<div class="run">
+{{guides}}
+</div>
+</section>
+</main>
