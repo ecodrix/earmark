@@ -50,7 +50,7 @@ It needs Python 3.8 or newer, numpy and ffmpeg, on Linux, Mac or Windows. What i
 | For | Do |
 |---|---|
 | Claude Code | `/plugin marketplace add ecodrix/earmark`, then `/plugin install earmark@ecodrix-earmark` |
-| Claude app | Upload `earmark.skill` from the [releases](../../releases) as a skill |
+| Claude app | Upload `earmark.skill` as a skill: from the [releases](../../releases), or packed from here with `cd skills && zip -r ../earmark.skill earmark` |
 | Codex, Cursor and other agents | `npx skills add ecodrix/earmark` |
 | A terminal | `pipx install "earmark[ffmpeg] @ git+https://github.com/ecodrix/earmark"` |
 | Inside your app | Next section |
@@ -88,6 +88,8 @@ python -m unittest discover tests     # about a minute, every test sound is made
 ```
 
 The folder `skills/earmark` is the whole program and what gets installed. The rest of the repository is for people who change it.
+
+A new version: raise `VERSION` in `earmark.py` and `version` in `.claude-plugin/plugin.json`, write it into `CHANGELOG.md`, then `git tag v3.1 && git push --tags`. GitHub packs `earmark.skill` and makes the release.
 
 ## Licence
 
