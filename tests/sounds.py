@@ -78,10 +78,10 @@ def put(*parts):
     return x
 
 
-def write(path, left, right=None):
-    y = np.clip(np.stack([left, left if right is None else right], 1), -1, 1)
+def write(path, left, right=None, channels=2):
+    y = np.clip(np.stack([left, left if right is None else right][:channels], 1), -1, 1)
     with wave.open(path, "wb") as w:
-        w.setnchannels(2)
+        w.setnchannels(channels)
         w.setsampwidth(2)
         w.setframerate(SR)
         w.writeframes((y * 32767).astype("<i2").tobytes())

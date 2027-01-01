@@ -9,7 +9,7 @@
     {
       "name": "earmark",
       "source": "./",
-      "description": "Says what to repair in a sound or video file and when, and tells the music as a story. Local ffmpeg and numpy.",
+      "description": "Says what to repair in an audio or video file and at which second, and tells the music as a story. Local ffmpeg and numpy, nothing uploaded.",
       "category": "media"
     }
   ]

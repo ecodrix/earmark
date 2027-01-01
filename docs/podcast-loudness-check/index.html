@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Podcast audio check: LUFS, dead air, uneven voices | earmark</title>
+<meta name="description" content="Aim for -16 LUFS and a true peak of -1 dBTP. How to check a podcast episode before you publish: loudness, silence, two voices at two levels, hum and noise.">
+<link rel="canonical" href="https://ecodrix.github.io/earmark/podcast-loudness-check/">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="earmark">
+<meta property="og:title" content="Podcast audio check: LUFS, dead air, uneven voices | earmark">
+<meta property="og:description" content="Aim for -16 LUFS and a true peak of -1 dBTP. How to check a podcast episode before you publish: loudness, silence, two voices at two levels, hum and noise.">
+<meta property="og:url" content="https://ecodrix.github.io/earmark/podcast-loudness-check/">
+<meta property="og:image" content="https://ecodrix.github.io/earmark/og.png">
+<meta property="og:image:width" content="1280">
+<meta property="og:image:height" content="640">
+<meta property="og:image:alt" content="A waveform with four red flags on the seconds where something is wrong">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#ffd84a" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#1d2560" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="../icon.svg" type="image/svg+xml">
+<link rel="preload" href="../fonts/head.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="../fonts/text.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../style.css">
+<script src="../page.js" type="module"></script>
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"TechArticle","headline":"Check a podcast episode before you publish","description":"Aim for -16 LUFS and a true peak of -1 dBTP. How to check a podcast episode before you publish: loudness, silence, two voices at two levels, hum and noise.","url":"https://ecodrix.github.io/earmark/podcast-loudness-check/","datePublished":"2027-01-01","dateModified":"2027-01-01","author":{"@type":"Organization","name":"ECODrIx","url":"https://ecodrix.com"},"publisher":{"@type":"Organization","name":"ECODrIx","url":"https://ecodrix.com"},"about":{"@id":"https://ecodrix.github.io/earmark/#earmark"}},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"earmark","item":"https://ecodrix.github.io/earmark/"},{"@type":"ListItem","position":2,"name":"Check a podcast episode","item":"https://ecodrix.github.io/earmark/podcast-loudness-check/"}]}]}</script>
+</head>
+<body>
+<a class="skip" href="#text">Skip to the text</a>
+<header class="top">
+<nav class="bar" aria-label="Pages">
+<a class="name" href="../"><svg viewBox="0 0 32 32" aria-hidden="true"><path fill="var(--paper)" d="M3 2h18l8 8v20H3z"/><path fill="var(--ink)" d="M21 2v8h8zM7 17h3v6H7zM12 12h3v14h-3zM17 15h3v9h-3zM22 18h3v4h-3z"/></svg>earmark</a>
+<a href="../#guides">Guides</a>
+<a class="less" href="../#install">Install</a>
+<a href="https://github.com/ecodrix/earmark">GitHub</a>
+</nav>
+<div>
+<h1>Check a podcast episode before you publish</h1>
+<p class="lead">Aim for -16 LUFS with a true peak of -1 dBTP at most. Apple Podcasts asks for that, give or take 1 dB. A file with one channel should read -19, because two speakers play it 3 dB louder. That is the easy part. A hole in the middle or a guest who is too quiet does not show in one number.</p>
+</div>
+</header>
+<main id="text">
+
+<section>
+<h2>The numbers</h2>
+<div class="run">
+<div class="rows"><table class="stack">
+<thead><tr><th>Where</th><th>Loudness</th><th>True peak</th></tr></thead>
+<tbody>
+<tr><th scope="row">Apple Podcasts</th><td data-l="Loudness">-16 LUFS, within 1 dB</td><td data-l="True peak">-1 dBTP or lower</td></tr>
+<tr><th scope="row">Spotify</th><td data-l="Loudness">plays at -14 LUFS</td><td data-l="True peak">-1 dBTP or lower</td></tr>
+<tr><th scope="row">A file with one channel</th><td data-l="Loudness">-19 LUFS, as loud as -16 in stereo</td><td data-l="True peak">the same</td></tr>
+</tbody>
+</table></div>
+<p>Podnews explains <a href="https://podnews.net/article/lufs-lkfs-for-podcasters">LUFS for podcasters</a> in more detail, and Spotify tells <a href="https://artists.spotify.com/help/article/loudness-normalization">how it levels what it plays</a>.</p>
+</div>
+</section>
+
+<section>
+<h2>Check an episode</h2>
+<div class="run">
+<div class="code has-copy"><pre><code>earmark episode-12.mp3 --for podcast</code></pre></div>
+<p>This is what it prints for a one-minute test episode with a host, a quieter guest and a hole in the middle:</p>
+<div class="sheet read"><pre><code>EARMARK episode-12.mp3  1:00.8  voice, with music in places. Checked as podcast
+FIX
+1 DEAD AIR 5.1 s at 0:34.2. Close the gap, or let the music carry it.
+2 TWO LEVELS OF VOICE, 9 dB apart. Quieter from 0:12.5 in 6 of 13 lines. Probably two people or two takes. Raise the quieter one before the mix.
+3 LOUDNESS -20.7 LUFS, target -16. Raise the whole mix 5 dB, limiter at -1.5.
+SOUND -20.7 LUFS (wants -16), peak -2.3 dBTP, narrow
+VOICE talks 62% of the time, longest pause 5.1 s at 0:34.2, 11 dB over the music. Between the words, away from the music: silence
+MUSIC plays 0:00.0-0:07.4, 0:54.3-1:00.8. Too short to read its beat and key
+YOUR EAR
+0:06.8 does the first line grab you?
+0:34.2 dead air, or a pause on purpose?
+NOT JUDGED words and pronunciation, how natural the voice is, whether the music suits the story</code></pre></div>
+<p>The guest is 9 dB quieter than the host. The average loudness hides that, and raising the whole file does not repair it. Raise the guest first, close the gap, then set the loudness.</p>
+</div>
+</section>
+
+<section>
+<h2>A whole season</h2>
+<div class="run">
+<p>Give it the folder. Every episode gets one line, and the one that is louder or quieter than the others is named.</p>
+<div class="code has-copy"><pre><code>earmark season-3/ --for podcast</code></pre></div>
+<p>A show with its own rules puts them into an <code>earmark.json</code> next to the files:</p>
+<div class="code has-copy"><pre><code>{ "for": "podcast", "pause": 4, "length": [1200, 3600] }</code></pre></div>
+<p>Now a pause may last 4 seconds and an episode has to run between 20 and 60 minutes.</p>
+</div>
+</section>
+
+<section>
+<h2>With ffmpeg alone</h2>
+<div class="run">
+<p>ffmpeg measures loudness and peak without anything else installed:</p>
+<div class="code has-copy"><pre><code>ffmpeg -hide_banner -nostats -i episode.mp3 -af ebur128=peak=true -f null -</code></pre></div>
+<p>Read <code>I:</code> for the loudness and <code>Peak:</code> for the true peak at the very end. To bring the file to -16:</p>
+<div class="code has-copy"><pre><code>ffmpeg -i episode.wav -af loudnorm=I=-16:TP=-1.5:LRA=11 -ar 44100 episode-16.wav</code></pre></div>
+<p>What this does not show: who of two people is too quiet, where the dead air is, and whether there is hum behind the voice.</p>
+</div>
+</section>
+
+<section>
+<h2>More guides</h2>
+<div class="run">
+<ul class="links">
+<li><a href="../can-claude-listen-to-audio/">Can Claude listen to audio? <span>What works for Claude Code and sound files, and what does not</span></a></li>
+<li><a href="../acx-audiobook-check/">ACX check for audiobooks <span>RMS, peak, noise floor and room tone, chapter by chapter</span></a></li>
+<li><a href="../black-frames-freeze-silence/">Black frames, freezes and silence <span>A last look at an export, by hand or in a script</span></a></li>
+<li><a href="../music-under-voice-level/">How loud should music be under a voice? <span>The level that works, and how to find the sentence that drowns</span></a></li>
+<li><a href="../cuts-on-the-beat/">Do your cuts land on the beat? <span>Cuts against the music, and the one slide that repairs them</span></a></li>
+</ul>
+</div>
+</section>
+</main>
+
+<footer>
+<div>
+<p>earmark 3.1 by <a href="https://ecodrix.com">ECODrIx</a>. Free under the MIT licence.</p>
+<p><a href="https://github.com/ecodrix/earmark">Code</a></p>
+<p><a href="https://github.com/ecodrix/earmark/releases">Releases</a></p>
+<p><a href="https://github.com/ecodrix/earmark/issues">Tell us what it got wrong</a></p>
+</div>
+</footer>
+</body>
+</html>

@@ -1,0 +1,4 @@
+EARMARK reel.mp4  0:45.0  music, nobody talks. Checked as short
+FIX
+1 PICTURE MISSES THE DROP at 0:22.5. Move the music 0.20 s later: then 10/10 on beat, 1/1 big moments together.
+PICTURE 10 changes, 10 of them hard cuts, stands still 50% of the time (slides, a screen or a cover?). On the beat 0/10 (chance 36%). Big moments the picture answers: 0/1, not at 0:22.5

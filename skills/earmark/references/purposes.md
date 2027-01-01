@@ -13,7 +13,7 @@ Contents: 1 purposes, 2 a project's own rules, 3 every fix and its id.
 | `short` | Reel, short, story, ad, up to 3 minutes | -16 to -12 LUFS, aims at -14 | -1 | 0.8 / 0.5 / 1.5 s | 3 s |
 | `video` | YouTube, course, film, screen recording | -16 to -12, aims at -14 | -1 | 2 / 2 / 5 s | 10 s |
 | `podcast` | Podcast, interview, lecture | -17 to -14, aims at -16 | -1 | 3 / 2 / 5 s | any |
-| `audiobook` | A read chapter, ACX rules | -23 to -18 dB RMS, quietest half second -60 or lower | -3 | 4 / 5 / 6 s | any |
+| `audiobook` | A read chapter, ACX rules, up to 120 minutes | -23 to -18 dB RMS, quietest half second -60 or lower | -3 | 4 / 5 / 5 s | any |
 | `tv` | European television, EBU R 128 | -23.5 to -22.5, aims at -23 | -1 | 3 / 3 / 5 s | 10 s |
 | `tv-us` | American television, ATSC A/85 | -26 to -22, aims at -24 | -2 | 3 / 3 / 5 s | 10 s |
 | `song` | A finished track | any | -1 | any / 1 / 6 s | any |
@@ -26,7 +26,11 @@ Other names work too: reel, story, ad, youtube, course, film, screen, interview,
 
 The guess: a video up to 3 minutes is `short`, a longer one `video`. Voice alone up to 5 minutes is `take`, longer is `podcast`. Voice over music without a picture is `short` up to 3 minutes, then `podcast`. Music alone is `song`. What is neither is `sound`. The others are never guessed: say them.
 
+A file with one channel plays 3 dB louder on two speakers than a meter shows. So its loudness target is 3 lower: -19 LUFS for a podcast, as loud as -16 in stereo. A `loudness` of your own is taken as it stands.
+
 Cuts against beats are judged for `short` and `video` only. A picture that stands still most of the time counts as slides, a screen or a cover, not as a fault.
+
+Videos over ten minutes, and very large ones, are read by their key frames: about twenty times faster. Black and held pictures between two key frames are still looked for, but cuts are not timed, so nothing is said about cuts and beats. `--every-frame` reads every picture, which takes minutes.
 
 Where the numbers come from: Apple Podcasts asks for -16 LUFS within 1 dB and a peak of -1 at most. Spotify plays at -14. YouTube publishes no number and is measured at about -14. ACX, EBU R 128 and ATSC A/85 are the published rules for audiobooks and television. Silence and held-picture limits are working values, not standards: change them.
 
@@ -77,7 +81,7 @@ With `--json` every entry of `fix` has `id`, `at` (second, or null), `what`, `do
 | `late_start`, `silent_end` | Nothing to hear at the start, at the end | `cut_s` |
 | `length`, `frame` | Not the length or picture size you asked for | |
 | `black` | Black picture | `spots` |
-| `music_loud` | Music crowds the voice | `gain_db` for the music |
+| `music_loud` | Music crowds the voice, all the way or under single sentences | `gain_db` for the music, `spots` when it is only some sentences |
 | `music_lost` | Music cannot be heard on a phone | `gain_db`, missing when louder would not help |
 | `hum`, `noise` | Mains hum, or noise too close to the voice | `hz` |
 | `two_levels` | Two people, or two takes, at two levels | `gain_db` for the quieter one, `spots` [[from, null], ...] |

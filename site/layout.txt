@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{title}}</title>
+<meta name="description" content="{{description}}">
+<link rel="canonical" href="{{url}}">
+<meta property="og:type" content="{{kind}}">
+<meta property="og:site_name" content="earmark">
+<meta property="og:title" content="{{title}}">
+<meta property="og:description" content="{{description}}">
+<meta property="og:url" content="{{url}}">
+<meta property="og:image" content="{{site}}og.png">
+<meta property="og:image:width" content="1280">
+<meta property="og:image:height" content="640">
+<meta property="og:image:alt" content="A waveform with four red flags on the seconds where something is wrong">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#ffd84a" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#1d2560" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="{{up}}icon.svg" type="image/svg+xml">
+<link rel="preload" href="{{up}}fonts/head.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="{{up}}fonts/text.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="{{up}}style.css">
+<script src="{{up}}page.js" type="module"></script>
+<script type="application/ld+json">{{facts}}</script>
+</head>
+<body>
+<a class="skip" href="#text">Skip to the text</a>
+{{body}}
+<footer>
+<div>
+<p>earmark {{version}} by <a href="https://ecodrix.com">ECODrIx</a>. Free under the MIT licence.</p>
+<p><a href="{{repo}}">Code</a></p>
+<p><a href="{{repo}}/releases">Releases</a></p>
+<p><a href="{{repo}}/issues">Tell us what it got wrong</a></p>
+</div>
+</footer>
+</body>
+</html>

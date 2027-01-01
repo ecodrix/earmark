@@ -5,18 +5,30 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "earmark"
 dynamic = ["version"]
-description = "Ears and eyes for audio and video files: what to repair and when, and the music told as a story"
+description = "Check any audio or video file: loudness (LUFS), dead air, music over voice, hum, black frames, cuts on the beat. Says what to repair and at which second, offline"
 readme = "README.md"
 requires-python = ">=3.8"
 dependencies = ["numpy>=1.24"]
-keywords = ["audio", "video", "music", "podcast", "loudness", "beat", "quality-check"]
-classifiers = ["Private :: Do Not Upload"]
+keywords = ["audio", "video", "quality-check", "loudness", "lufs", "podcast", "audiobook", "acx", "ebu-r128", "silence-detection", "black-frames", "beat-detection", "music-analysis", "ffmpeg", "ai-agents", "claude-code"]
+authors = [{ name = "ECODrIx" }]
+classifiers = [
+  "License :: OSI Approved :: MIT License",
+  "Environment :: Console",
+  "Intended Audience :: Developers",
+  "Operating System :: OS Independent",
+  "Programming Language :: Python :: 3",
+  "Topic :: Multimedia :: Sound/Audio :: Analysis",
+  "Topic :: Multimedia :: Video",
+]
 
 [project.optional-dependencies]
 ffmpeg = ["imageio-ffmpeg>=0.4.9"]
 
 [project.urls]
-Homepage = "https://github.com/ecodrix/earmark"
+Homepage = "https://ecodrix.github.io/earmark/"
+Source = "https://github.com/ecodrix/earmark"
+Issues = "https://github.com/ecodrix/earmark/issues"
+Changes = "https://github.com/ecodrix/earmark/blob/main/CHANGELOG.md"
 
 [project.scripts]
 earmark = "earmark:command"

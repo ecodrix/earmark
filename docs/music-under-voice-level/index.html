@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How loud should music be under a voice? | earmark</title>
+<meta name="description" content="Keep the voice 15 to 20 dB above the music. How to measure it in a finished mix, find the one sentence the music drowns, and lower the music only there.">
+<link rel="canonical" href="https://ecodrix.github.io/earmark/music-under-voice-level/">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="earmark">
+<meta property="og:title" content="How loud should music be under a voice? | earmark">
+<meta property="og:description" content="Keep the voice 15 to 20 dB above the music. How to measure it in a finished mix, find the one sentence the music drowns, and lower the music only there.">
+<meta property="og:url" content="https://ecodrix.github.io/earmark/music-under-voice-level/">
+<meta property="og:image" content="https://ecodrix.github.io/earmark/og.png">
+<meta property="og:image:width" content="1280">
+<meta property="og:image:height" content="640">
+<meta property="og:image:alt" content="A waveform with four red flags on the seconds where something is wrong">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#ffd84a" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#1d2560" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="../icon.svg" type="image/svg+xml">
+<link rel="preload" href="../fonts/head.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="../fonts/text.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../style.css">
+<script src="../page.js" type="module"></script>
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"TechArticle","headline":"How loud should music be under a voice?","description":"Keep the voice 15 to 20 dB above the music. How to measure it in a finished mix, find the one sentence the music drowns, and lower the music only there.","url":"https://ecodrix.github.io/earmark/music-under-voice-level/","datePublished":"2027-01-01","dateModified":"2027-01-01","author":{"@type":"Organization","name":"ECODrIx","url":"https://ecodrix.com"},"publisher":{"@type":"Organization","name":"ECODrIx","url":"https://ecodrix.com"},"about":{"@id":"https://ecodrix.github.io/earmark/#earmark"}},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"earmark","item":"https://ecodrix.github.io/earmark/"},{"@type":"ListItem","position":2,"name":"How loud should music be under a voice?","item":"https://ecodrix.github.io/earmark/music-under-voice-level/"}]}]}</script>
+</head>
+<body>
+<a class="skip" href="#text">Skip to the text</a>
+<header class="top">
+<nav class="bar" aria-label="Pages">
+<a class="name" href="../"><svg viewBox="0 0 32 32" aria-hidden="true"><path fill="var(--paper)" d="M3 2h18l8 8v20H3z"/><path fill="var(--ink)" d="M21 2v8h8zM7 17h3v6H7zM12 12h3v14h-3zM17 15h3v9h-3zM22 18h3v4h-3z"/></svg>earmark</a>
+<a href="../#guides">Guides</a>
+<a class="less" href="../#install">Install</a>
+<a href="https://github.com/ecodrix/earmark">GitHub</a>
+</nav>
+<div>
+<h1>How loud should music be under a voice?</h1>
+<p class="lead">Keep the voice 15 to 20 dB above the music while somebody speaks. Under 10 dB the words get hard to follow. And when the music sits more than 28 dB below the voice on a phone, people there will not notice that there is any.</p>
+</div>
+</header>
+<main id="text">
+
+<section>
+<h2>Where the numbers come from</h2>
+<div class="run">
+<div class="rows"><table class="stack">
+<thead><tr><th>Voice over music</th><th>What it means</th></tr></thead>
+<tbody>
+<tr><th scope="row">20 dB or more</th><td>What the accessibility guidelines ask for, so that people who are hard of hearing can follow. <a href="https://www.w3.org/WAI/WCAG22/Understanding/low-or-no-background-audio">WCAG 1.4.7</a></td></tr>
+<tr><th scope="row">15 to 20 dB</th><td>Comfortable. The music is there and nobody has to work</td></tr>
+<tr><th scope="row">10 to 15 dB</th><td>Lively, as in many reels. Fine for short sentences</td></tr>
+<tr><th scope="row">Under 10 dB</th><td>The music crowds the voice. earmark calls it a fault</td></tr>
+</tbody>
+</table></div>
+<p>Only the first row is a standard. The others are working values from finished mixes. Change them in your settings if you like it closer.</p>
+</div>
+</section>
+
+<section>
+<h2>The average hides the bad sentence</h2>
+<div class="run">
+<p>Most mixes are fine on the whole and wrong in one place: the chorus comes in and one sentence drowns. So earmark compares each sentence with the others. From <a href="../">the clip on the start page</a>:</p>
+<div class="sheet read"><pre><code>EARMARK clip.mp3  0:24.3  voice, with music in places. Checked as short
+FIX
+1 DEAD AIR 2.5 s at 0:10.1. Close the gap, or let the music carry it.
+2 NOTHING TO HEAR FOR THE FIRST 1.8 s. Trim it, start on the first word or note.
+3 MUSIC CROWDS THE VOICE at 0:06.5, about 3 dB apart there. Take the music down about 12 dB under that sentence. 15 to 20 apart is comfortable.</code></pre></div>
+<p>In tests with 4,087 good sentences it called none of them. It finds about six in ten of the drowned ones, so a clean reading is a good sign and not a promise.</p>
+</div>
+</section>
+
+<section>
+<h2>Measure a finished mix</h2>
+<div class="run">
+<p>You do not need the separate tracks. It reads the music from the gaps between the words.</p>
+<div class="code has-copy"><pre><code>earmark reel.mp4 --for short</code></pre></div>
+<p>Look at the VOICE line: "17 dB over the music (31 on a phone)". The second number is for a phone speaker, which plays almost no bass. When the two are far apart, your music is mostly low notes. Turning it up muddies the voice and still does not reach the phone. Choose music with higher notes.</p>
+</div>
+</section>
+
+<section>
+<h2>Make room for the voice</h2>
+<div class="run">
+<p>Lower the music while somebody speaks and let it come back in the pauses. With the two tracks, ffmpeg does it in one line:</p>
+<div class="code has-copy"><pre><code>ffmpeg -i voice.wav -i music.wav -filter_complex \
+  "[0:a]asplit[v][key];[1:a][key]sidechaincompress=threshold=0.03:ratio=8:attack=20:release=400[bed];[v][bed]amix=inputs=2:normalize=0:duration=first" \
+  mix.wav</code></pre></div>
+<p>Then check the mix again. <code>earmark mix.wav --for short --fixes</code> prints only what is still wrong.</p>
+</div>
+</section>
+
+<section>
+<h2>More guides</h2>
+<div class="run">
+<ul class="links">
+<li><a href="../can-claude-listen-to-audio/">Can Claude listen to audio? <span>What works for Claude Code and sound files, and what does not</span></a></li>
+<li><a href="../podcast-loudness-check/">Check a podcast episode <span>Loudness in LUFS, silence, two voices at two levels</span></a></li>
+<li><a href="../acx-audiobook-check/">ACX check for audiobooks <span>RMS, peak, noise floor and room tone, chapter by chapter</span></a></li>
+<li><a href="../black-frames-freeze-silence/">Black frames, freezes and silence <span>A last look at an export, by hand or in a script</span></a></li>
+<li><a href="../cuts-on-the-beat/">Do your cuts land on the beat? <span>Cuts against the music, and the one slide that repairs them</span></a></li>
+</ul>
+</div>
+</section>
+</main>
+
+<footer>
+<div>
+<p>earmark 3.1 by <a href="https://ecodrix.com">ECODrIx</a>. Free under the MIT licence.</p>
+<p><a href="https://github.com/ecodrix/earmark">Code</a></p>
+<p><a href="https://github.com/ecodrix/earmark/releases">Releases</a></p>
+<p><a href="https://github.com/ecodrix/earmark/issues">Tell us what it got wrong</a></p>
+</div>
+</footer>
+</body>
+</html>

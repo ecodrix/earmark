@@ -1,0 +1,170 @@
+title: Check audio and video files for faults, offline | earmark
+description: Free, open-source checker for audio and video files. Finds dead air, music over the voice, wrong loudness, hum and black frames, and names the second. Offline.
+heading: Know what is wrong in your audio or video, and at which second
+short: Start
+about: What earmark does
+date: 2027-01-01
+order: 0
+
+<header class="top">
+{{bar}}
+<div class="hero">
+<div>
+<h1>Know what is wrong in your audio or video, and at which second</h1>
+<p class="lead">earmark is a free, open-source checker for sound and video files. It reads a file in seconds on your own computer and lists what to repair: silence, music over the voice, loudness, hum, black frames, cuts beside the beat. For Claude Code, Codex, Cursor, scripts and your terminal.</p>
+<p class="do"><a class="button" href="#install">Install it</a> <a href="{{repo}}">See the code on GitHub</a></p>
+</div>
+<div>
+<section class="sheet play" aria-label="A clip with four mistakes">
+<div class="play-head">
+<button type="button" class="go" aria-label="Play the clip"><svg class="start" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4v16l13-8z"/></svg><svg class="stop" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4h4.5v16H6zM13.5 4H18v16h-4.5z"/></svg></button>
+<p class="play-name"><b>clip.mp3</b> <span class="now">0:00 of 0:24</span></p>
+<div class="which" role="group" aria-label="Which version to play">
+<button type="button" data-take="before" aria-pressed="true">Before</button>
+<button type="button" data-take="after" aria-pressed="false">Repaired</button>
+</div>
+</div>
+<div class="wave">
+<svg viewBox="0 0 1000 120" preserveAspectRatio="none" aria-hidden="true" data-of="before" data-long="24.29"><defs><clipPath id="bars-before"><path d="M0.9 59.3h4.1v1.4h-4.1zM6.8 59.3h4.1v1.4h-4.1zM12.7 59.3h4.1v1.4h-4.1zM18.5 59.3h4.1v1.4h-4.1zM24.4 59.3h4.1v1.4h-4.1zM30.3 59.3h4.1v1.4h-4.1zM36.2 59.3h4.1v1.4h-4.1zM42.1 59.3h4.1v1.4h-4.1zM48.0 59.3h4.1v1.4h-4.1zM53.8 59.3h4.1v1.4h-4.1zM59.7 59.3h4.1v1.4h-4.1zM65.6 59.3h4.1v1.4h-4.1zM71.5 50.7h4.1v18.6h-4.1zM77.4 49.8h4.1v20.4h-4.1zM83.3 53.0h4.1v14.0h-4.1zM89.1 52.1h4.1v15.8h-4.1zM95.0 19.9h4.1v80.2h-4.1zM100.9 34.1h4.1v51.8h-4.1zM106.8 27.2h4.1v65.6h-4.1zM112.7 33.6h4.1v52.7h-4.1zM118.5 32.4h4.1v55.2h-4.1zM124.4 24.6h4.1v70.7h-4.1zM130.3 45.2h4.1v29.7h-4.1zM136.2 31.8h4.1v56.4h-4.1zM142.1 42.9h4.1v34.1h-4.1zM148.0 40.5h4.1v39.0h-4.1zM153.8 54.2h4.1v11.6h-4.1zM159.7 55.4h4.1v9.2h-4.1zM165.6 56.1h4.1v7.8h-4.1zM171.5 20.9h4.1v78.1h-4.1zM177.4 33.1h4.1v53.7h-4.1zM183.3 28.8h4.1v62.5h-4.1zM189.1 21.8h4.1v76.5h-4.1zM195.0 30.7h4.1v58.6h-4.1zM200.9 49.9h4.1v20.2h-4.1zM206.8 24.7h4.1v70.6h-4.1zM212.7 28.6h4.1v62.9h-4.1zM218.5 31.1h4.1v57.9h-4.1zM224.4 34.4h4.1v51.1h-4.1zM230.3 43.6h4.1v32.8h-4.1zM236.2 52.3h4.1v15.4h-4.1zM242.1 57.4h4.1v5.3h-4.1zM248.0 57.8h4.1v4.4h-4.1zM253.8 58.5h4.1v3.1h-4.1zM259.7 57.7h4.1v4.6h-4.1zM265.6 7.7h4.1v104.6h-4.1zM271.5 6.5h4.1v107.1h-4.1zM277.4 7.9h4.1v104.1h-4.1zM283.3 4.5h4.1v111.0h-4.1zM289.1 18.2h4.1v83.6h-4.1zM295.0 30.2h4.1v59.6h-4.1zM300.9 38.5h4.1v43.1h-4.1zM306.8 15.6h4.1v88.9h-4.1zM312.7 2.0h4.1v116.0h-4.1zM318.5 5.2h4.1v109.6h-4.1zM324.4 7.9h4.1v104.3h-4.1zM330.3 10.6h4.1v98.8h-4.1zM336.2 19.3h4.1v81.4h-4.1zM342.1 21.0h4.1v78.0h-4.1zM348.0 18.4h4.1v83.1h-4.1zM353.8 20.0h4.1v80.0h-4.1zM359.7 22.8h4.1v74.4h-4.1zM365.6 35.3h4.1v49.4h-4.1zM371.5 31.1h4.1v57.8h-4.1zM377.4 45.3h4.1v29.4h-4.1zM383.3 5.5h4.1v108.9h-4.1zM389.1 10.4h4.1v99.3h-4.1zM395.0 15.6h4.1v88.7h-4.1zM400.9 25.4h4.1v69.2h-4.1zM406.8 33.6h4.1v52.8h-4.1zM412.7 43.3h4.1v33.4h-4.1zM418.5 59.3h4.1v1.4h-4.1zM424.4 59.3h4.1v1.4h-4.1zM430.3 59.3h4.1v1.4h-4.1zM436.2 59.3h4.1v1.4h-4.1zM442.1 59.3h4.1v1.4h-4.1zM448.0 59.3h4.1v1.4h-4.1zM453.8 59.3h4.1v1.4h-4.1zM459.7 59.3h4.1v1.4h-4.1zM465.6 59.3h4.1v1.4h-4.1zM471.5 59.3h4.1v1.4h-4.1zM477.4 59.3h4.1v1.4h-4.1zM483.3 59.3h4.1v1.4h-4.1zM489.1 59.3h4.1v1.4h-4.1zM495.0 59.3h4.1v1.4h-4.1zM500.9 59.3h4.1v1.4h-4.1zM506.8 59.3h4.1v1.4h-4.1zM512.7 59.3h4.1v1.4h-4.1zM518.5 34.9h4.1v50.1h-4.1zM524.4 30.3h4.1v59.5h-4.1zM530.3 34.3h4.1v51.3h-4.1zM536.2 28.4h4.1v63.2h-4.1zM542.1 41.1h4.1v37.8h-4.1zM548.0 26.7h4.1v66.7h-4.1zM553.8 25.3h4.1v69.5h-4.1zM559.7 23.3h4.1v73.4h-4.1zM565.6 26.6h4.1v66.7h-4.1zM571.5 39.6h4.1v40.8h-4.1zM577.4 47.8h4.1v24.3h-4.1zM583.3 46.7h4.1v26.6h-4.1zM589.1 55.5h4.1v9.0h-4.1zM595.0 57.4h4.1v5.1h-4.1zM600.9 58.0h4.1v4.0h-4.1zM606.8 59.1h4.1v1.8h-4.1zM612.7 55.7h4.1v8.6h-4.1zM618.5 44.8h4.1v30.4h-4.1zM624.4 47.6h4.1v24.8h-4.1zM630.3 47.1h4.1v25.8h-4.1zM636.2 47.4h4.1v25.1h-4.1zM642.1 55.6h4.1v8.9h-4.1zM648.0 51.3h4.1v17.4h-4.1zM653.8 51.5h4.1v17.1h-4.1zM659.7 42.5h4.1v35.1h-4.1zM665.6 44.7h4.1v30.5h-4.1zM671.5 51.4h4.1v17.3h-4.1zM677.4 49.8h4.1v20.3h-4.1zM683.3 48.2h4.1v23.7h-4.1zM689.1 47.3h4.1v25.4h-4.1zM695.0 52.6h4.1v14.8h-4.1zM700.9 51.8h4.1v16.4h-4.1zM706.8 49.0h4.1v22.0h-4.1zM712.7 52.7h4.1v14.5h-4.1zM718.5 54.9h4.1v10.2h-4.1zM724.4 55.8h4.1v8.3h-4.1zM730.3 58.3h4.1v3.4h-4.1zM736.2 51.9h4.1v16.3h-4.1zM742.1 53.9h4.1v12.1h-4.1zM748.0 54.9h4.1v10.1h-4.1zM753.8 35.5h4.1v49.0h-4.1zM759.7 18.5h4.1v83.1h-4.1zM765.6 21.3h4.1v77.5h-4.1zM771.5 44.9h4.1v30.2h-4.1zM777.4 24.1h4.1v71.7h-4.1zM783.3 39.3h4.1v41.5h-4.1zM789.1 26.3h4.1v67.4h-4.1zM795.0 36.0h4.1v48.0h-4.1zM800.9 35.7h4.1v48.5h-4.1zM806.8 36.5h4.1v47.1h-4.1zM812.7 45.1h4.1v29.8h-4.1zM818.5 38.6h4.1v42.9h-4.1zM824.4 38.4h4.1v43.2h-4.1zM830.3 48.6h4.1v22.8h-4.1zM836.2 51.8h4.1v16.5h-4.1zM842.1 58.7h4.1v2.5h-4.1zM848.0 59.3h4.1v1.4h-4.1zM853.8 31.8h4.1v56.3h-4.1zM859.7 17.6h4.1v84.8h-4.1zM865.6 28.5h4.1v63.0h-4.1zM871.5 40.9h4.1v38.1h-4.1zM877.4 46.6h4.1v26.8h-4.1zM883.3 54.3h4.1v11.5h-4.1zM889.1 58.3h4.1v3.5h-4.1zM895.0 53.4h4.1v13.3h-4.1zM900.9 51.4h4.1v17.2h-4.1zM906.8 52.5h4.1v15.0h-4.1zM912.7 53.0h4.1v13.9h-4.1zM918.5 54.5h4.1v11.1h-4.1zM924.4 54.8h4.1v10.4h-4.1zM930.3 55.6h4.1v8.7h-4.1zM936.2 56.1h4.1v7.8h-4.1zM942.1 56.3h4.1v7.5h-4.1zM948.0 56.7h4.1v6.6h-4.1zM953.8 56.9h4.1v6.2h-4.1zM959.7 57.3h4.1v5.3h-4.1zM965.6 57.4h4.1v5.2h-4.1zM971.5 57.7h4.1v4.6h-4.1zM977.4 57.9h4.1v4.1h-4.1zM983.3 58.1h4.1v3.9h-4.1zM989.1 58.4h4.1v3.3h-4.1zM995.0 58.8h4.1v2.4h-4.1z"/></clipPath></defs><rect class="fault" x="417.9" y="0" width="102.9" height="120"/><rect class="fault" x="0.0" y="0" width="74.1" height="120"/><rect class="fault" x="267.6" y="0" width="144.1" height="120"/><rect class="fault" x="617.5" y="0" width="123.5" height="120"/><g clip-path="url(#bars-before)"><rect class="rest" width="1000" height="120"/><rect class="done" width="0" height="120"/></g></svg>
+<svg viewBox="0 0 1000 120" preserveAspectRatio="none" aria-hidden="true" data-of="after" data-long="19.7" hidden><defs><clipPath id="bars-after"><path d="M0.9 47.7h4.1v24.6h-4.1zM6.8 46.6h4.1v26.7h-4.1zM12.7 50.4h4.1v19.2h-4.1zM18.5 9.3h4.1v101.5h-4.1zM24.4 46.6h4.1v26.9h-4.1zM30.3 15.1h4.1v89.7h-4.1zM36.2 21.0h4.1v78.0h-4.1zM42.1 26.1h4.1v67.8h-4.1zM48.0 53.3h4.1v13.3h-4.1zM53.8 13.3h4.1v93.4h-4.1zM59.7 23.6h4.1v72.7h-4.1zM65.6 43.0h4.1v34.0h-4.1zM71.5 21.0h4.1v77.9h-4.1zM77.4 51.8h4.1v16.4h-4.1zM83.3 34.9h4.1v50.2h-4.1zM89.1 42.5h4.1v35.0h-4.1zM95.0 48.2h4.1v23.5h-4.1zM100.9 51.8h4.1v16.3h-4.1zM106.8 53.0h4.1v14.0h-4.1zM112.7 21.0h4.1v78.1h-4.1zM118.5 16.6h4.1v86.8h-4.1zM124.4 22.0h4.1v76.0h-4.1zM130.3 19.6h4.1v80.7h-4.1zM136.2 11.0h4.1v98.0h-4.1zM142.1 19.6h4.1v80.8h-4.1zM148.0 35.0h4.1v49.9h-4.1zM153.8 47.9h4.1v24.2h-4.1zM159.7 9.3h4.1v101.4h-4.1zM165.6 19.2h4.1v81.7h-4.1zM171.5 24.8h4.1v70.4h-4.1zM177.4 20.1h4.1v79.9h-4.1zM183.3 32.7h4.1v54.7h-4.1zM189.1 44.4h4.1v31.1h-4.1zM195.0 51.0h4.1v18.0h-4.1zM200.9 55.8h4.1v8.3h-4.1zM206.8 56.1h4.1v7.9h-4.1zM212.7 56.3h4.1v7.4h-4.1zM218.5 57.1h4.1v5.9h-4.1zM224.4 23.3h4.1v73.4h-4.1zM230.3 2.0h4.1v116.0h-4.1zM236.2 8.1h4.1v103.9h-4.1zM242.1 7.5h4.1v105.1h-4.1zM248.0 21.3h4.1v77.3h-4.1zM253.8 28.2h4.1v63.7h-4.1zM259.7 35.2h4.1v49.6h-4.1zM265.6 54.9h4.1v10.1h-4.1zM271.5 23.6h4.1v72.8h-4.1zM277.4 24.8h4.1v70.4h-4.1zM283.3 22.6h4.1v74.8h-4.1zM289.1 31.1h4.1v57.7h-4.1zM295.0 36.0h4.1v48.0h-4.1zM300.9 42.5h4.1v34.9h-4.1zM306.8 51.8h4.1v16.4h-4.1zM312.7 52.5h4.1v15.0h-4.1zM318.5 26.2h4.1v67.6h-4.1zM324.4 24.4h4.1v71.2h-4.1zM330.3 16.6h4.1v86.8h-4.1zM336.2 40.7h4.1v38.7h-4.1zM342.1 31.1h4.1v57.9h-4.1zM348.0 22.2h4.1v75.6h-4.1zM353.8 52.6h4.1v14.8h-4.1zM359.7 39.7h4.1v40.7h-4.1zM365.6 22.6h4.1v74.8h-4.1zM371.5 30.2h4.1v59.5h-4.1zM377.4 37.5h4.1v44.9h-4.1zM383.3 44.3h4.1v31.3h-4.1zM389.1 50.1h4.1v19.8h-4.1zM395.0 54.1h4.1v11.7h-4.1zM400.9 54.6h4.1v10.8h-4.1zM406.8 55.3h4.1v9.5h-4.1zM412.7 56.1h4.1v7.8h-4.1zM418.5 25.2h4.1v69.5h-4.1zM424.4 22.0h4.1v76.1h-4.1zM430.3 23.7h4.1v72.6h-4.1zM436.2 20.0h4.1v80.0h-4.1zM442.1 21.2h4.1v77.5h-4.1zM448.0 49.8h4.1v20.5h-4.1zM453.8 16.2h4.1v87.7h-4.1zM459.7 16.4h4.1v87.1h-4.1zM465.6 14.0h4.1v91.9h-4.1zM471.5 26.3h4.1v67.4h-4.1zM477.4 17.4h4.1v85.2h-4.1zM483.3 40.3h4.1v39.3h-4.1zM489.1 53.0h4.1v14.0h-4.1zM495.0 41.8h4.1v36.5h-4.1zM500.9 46.4h4.1v27.1h-4.1zM506.8 57.2h4.1v5.6h-4.1zM512.7 57.8h4.1v4.4h-4.1zM518.5 58.5h4.1v3.1h-4.1zM524.4 54.1h4.1v11.8h-4.1zM530.3 8.3h4.1v103.4h-4.1zM536.2 42.3h4.1v35.4h-4.1zM542.1 15.9h4.1v88.3h-4.1zM548.0 14.3h4.1v91.4h-4.1zM553.8 24.5h4.1v71.1h-4.1zM559.7 43.4h4.1v33.1h-4.1zM565.6 32.2h4.1v55.6h-4.1zM571.5 40.5h4.1v39.1h-4.1zM577.4 27.1h4.1v65.7h-4.1zM583.3 21.7h4.1v76.6h-4.1zM589.1 13.0h4.1v93.9h-4.1zM595.0 27.2h4.1v65.6h-4.1zM600.9 47.6h4.1v24.7h-4.1zM606.8 27.5h4.1v64.9h-4.1zM612.7 51.0h4.1v17.9h-4.1zM618.5 12.5h4.1v94.9h-4.1zM624.4 25.2h4.1v69.6h-4.1zM630.3 29.7h4.1v60.5h-4.1zM636.2 28.1h4.1v63.8h-4.1zM642.1 24.3h4.1v71.5h-4.1zM648.0 30.7h4.1v58.7h-4.1zM653.8 35.1h4.1v49.7h-4.1zM659.7 42.3h4.1v35.4h-4.1zM665.6 46.5h4.1v27.0h-4.1zM671.5 49.0h4.1v22.1h-4.1zM677.4 50.6h4.1v18.7h-4.1zM683.3 52.4h4.1v15.1h-4.1zM689.1 53.2h4.1v13.6h-4.1zM695.0 53.9h4.1v12.1h-4.1zM700.9 10.8h4.1v98.3h-4.1zM706.8 3.8h4.1v112.4h-4.1zM712.7 14.5h4.1v91.1h-4.1zM718.5 44.7h4.1v30.7h-4.1zM724.4 14.5h4.1v90.9h-4.1zM730.3 20.5h4.1v79.1h-4.1zM736.2 47.6h4.1v24.8h-4.1zM742.1 17.1h4.1v85.8h-4.1zM748.0 29.4h4.1v61.2h-4.1zM753.8 32.2h4.1v55.6h-4.1zM759.7 27.0h4.1v66.0h-4.1zM765.6 32.3h4.1v55.4h-4.1zM771.5 49.7h4.1v20.6h-4.1zM777.4 31.3h4.1v57.4h-4.1zM783.3 31.1h4.1v57.8h-4.1zM789.1 47.5h4.1v25.1h-4.1zM795.0 45.4h4.1v29.1h-4.1zM800.9 54.8h4.1v10.3h-4.1zM806.8 58.2h4.1v3.5h-4.1zM812.7 59.1h4.1v1.8h-4.1zM818.5 25.4h4.1v69.2h-4.1zM824.4 13.3h4.1v93.4h-4.1zM830.3 11.5h4.1v97.0h-4.1zM836.2 18.3h4.1v83.4h-4.1zM842.1 43.5h4.1v32.9h-4.1zM848.0 42.0h4.1v36.0h-4.1zM853.8 49.8h4.1v20.4h-4.1zM859.7 54.0h4.1v12.0h-4.1zM865.6 57.9h4.1v4.2h-4.1zM871.5 50.9h4.1v18.2h-4.1zM877.4 50.9h4.1v18.1h-4.1zM883.3 51.0h4.1v18.0h-4.1zM889.1 52.2h4.1v15.5h-4.1zM895.0 52.7h4.1v14.6h-4.1zM900.9 53.4h4.1v13.2h-4.1zM906.8 54.1h4.1v11.9h-4.1zM912.7 54.5h4.1v11.0h-4.1zM918.5 55.0h4.1v10.0h-4.1zM924.4 55.3h4.1v9.4h-4.1zM930.3 55.8h4.1v8.4h-4.1zM936.2 56.1h4.1v7.8h-4.1zM942.1 56.3h4.1v7.5h-4.1zM948.0 56.7h4.1v6.5h-4.1zM953.8 57.0h4.1v6.1h-4.1zM959.7 57.3h4.1v5.5h-4.1zM965.6 57.4h4.1v5.2h-4.1zM971.5 57.6h4.1v4.7h-4.1zM977.4 57.8h4.1v4.4h-4.1zM983.3 58.0h4.1v3.9h-4.1zM989.1 58.2h4.1v3.6h-4.1zM995.0 59.1h4.1v1.7h-4.1z"/></clipPath></defs><g clip-path="url(#bars-after)"><rect class="rest" width="1000" height="120"/><rect class="done" width="0" height="120"/></g></svg>
+<input type="range" min="0" max="24.29" step="0.01" value="0" aria-label="Position in the clip">
+<button type="button" class="flag" style="--at:41.79%" data-from="10.1" data-to="12.65" data-of="before" aria-label="Hear fault 1, at 0:10.1"><b>1</b></button>
+<button type="button" class="flag" style="--at:0.00%" data-from="0" data-to="1.8" data-of="before" aria-label="Hear fault 2, at 0:00.0"><b>2</b></button>
+<button type="button" class="flag" style="--at:26.76%" data-from="6.5" data-to="10.0" data-of="before" aria-label="Hear fault 3, at 0:06.5"><b>3</b></button>
+<button type="button" class="flag" style="--at:61.75%" data-from="15.0" data-to="18.0" data-of="before" aria-label="Hear fault 4, at 0:15.0"><b>4</b></button>
+</div>
+<p class="play-note" data-of="before">Four mistakes are in this clip. Press a flag to hear one.</p>
+<p class="play-note" data-of="after" hidden>The same clip after the four repairs.</p>
+<audio preload="none" src="audio/clip.mp3"></audio>
+</section>
+<ol class="faults" data-of="before">
+<li><span class="no">1</span><p><button type="button" data-from="10.1" data-to="12.65">0:10.1</button> Silence for 2.5 seconds. Close the gap, or let the music carry it.</p></li>
+<li><span class="no">2</span><p><button type="button" data-from="0" data-to="1.8">0:00.0</button> Nothing to hear for the first 1.8 seconds. Trim it, start on the first word or note.</p></li>
+<li><span class="no">3</span><p><button type="button" data-from="6.5" data-to="10.0">0:06.5</button> The music crowds the voice, about 3 dB apart. Take it down about 12 dB under that sentence.</p></li>
+<li><span class="no">4</span><p><button type="button" data-from="15.0" data-to="18.0">0:15.0</button> The voice is 8 dB quieter than in the other lines. Level the lines before the music goes under.</p></li>
+</ol>
+<p class="clean" data-of="after" hidden>Nothing left to repair.</p>
+</div>
+</div>
+</header>
+<main id="text">
+
+<section>
+<h2>What it prints</h2>
+<div class="run">
+<p>One command, a few seconds, about twenty lines. The repairs come first, worst first. Then what is in the file, told so that somebody who did not hear it can work with it.</p>
+{{code sh}}
+earmark clip.mp3 --for short
+{{end}}
+{{reading clip}}
+<p>It reads the music too: tempo, key, chords, where the drop is, whether a loop joins. And it names the few seconds a person should still listen to, because numbers do not tell whether something is good.</p>
+</div>
+</section>
+
+<section>
+<h2>Ears for a coding agent</h2>
+<div class="run">
+<p>Claude Code reads text and pictures, not sound. Ask it about an MP3 and it has to guess. With earmark installed it runs the check by itself whenever it makes or changes a sound or video file, and repairs what it finds before you get the file. <a href="can-claude-listen-to-audio/">What works for Claude and audio, and what does not</a></p>
+<p>The same skill works in Codex, Cursor and every other agent that reads skills. An app can call it too: every fault comes as JSON with an id, a second and the numbers for a repair.</p>
+</div>
+</section>
+
+<section>
+<h2>What it finds</h2>
+<div class="run">
+<div class="rows"><table class="stack">
+<thead><tr><th>In</th><th>It tells you</th></tr></thead>
+<tbody>
+<tr><th scope="row">Voice</th><td>Silence that is too long, speech cut off at the end, one line or one person quieter than the rest, mains hum, noise, a noise floor that is too high</td></tr>
+<tr><th scope="row">Voice and music</th><td>Music that crowds the voice, all the way or under one sentence. Music nobody will hear on a phone</td></tr>
+<tr><th scope="row">Level</th><td>Loudness in LUFS or dB RMS, true peak, sound on one side only, left and right that cancel each other on a phone</td></tr>
+<tr><th scope="row">Music</th><td>A loop that does not join. A big moment made of bass that a phone cannot play</td></tr>
+<tr><th scope="row">Picture</th><td>Black frames, a picture that stands still, cuts beside the beat, a drop the picture misses, the wrong size or length</td></tr>
+<tr><th scope="row">A whole folder</th><td>One line per file, and which one is louder or quieter than the others</td></tr>
+</tbody>
+</table></div>
+</div>
+</section>
+
+<section>
+<h2>The rules fit the file</h2>
+<div class="run">
+<p>Two seconds of silence are a fault in a reel and normal in an audiobook. Say what the file is for, or let earmark guess.</p>
+<div class="rows"><table class="stack">
+<thead><tr><th>Say</th><th>For</th><th>It aims at</th></tr></thead>
+<tbody>
+<tr><th scope="row"><code>short</code></th><td>Reel, short, story, ad</td><td data-l="Aims at">-14 LUFS, no gap over 0.8 s</td></tr>
+<tr><th scope="row"><code>video</code></th><td>YouTube, course, screen recording</td><td data-l="Aims at">-14 LUFS, no gap over 2 s</td></tr>
+<tr><th scope="row"><code>podcast</code></th><td>Podcast, interview, lecture</td><td data-l="Aims at">-16 LUFS, voices at one level</td></tr>
+<tr><th scope="row"><code>audiobook</code></th><td>A chapter for ACX and Audible</td><td data-l="Aims at">-23 to -18 dB RMS, noise floor -60</td></tr>
+<tr><th scope="row"><code>tv</code>, <code>tv-us</code></th><td>European and American television</td><td data-l="Aims at">-23 LUFS (EBU R 128), -24 (ATSC A/85)</td></tr>
+<tr><th scope="row"><code>song</code>, <code>loop</code>, <code>sound</code></th><td>A track, music that repeats, an effect</td><td data-l="Aims at">Clean ends, a loop that joins</td></tr>
+<tr><th scope="row"><code>take</code></th><td>A raw voice recording</td><td data-l="Aims at">Even lines, no hum, no noise</td></tr>
+</tbody>
+</table></div>
+<p>Your own limits go into an <code>earmark.json</code> in the project. <a href="{{repo}}/blob/main/skills/earmark/references/purposes.md">Every purpose, setting and fault</a></p>
+</div>
+</section>
+
+<section id="install">
+<h2>Install</h2>
+<div class="run">
+<p>It needs Python 3.8 or newer, numpy and ffmpeg, on Windows, Mac or Linux. What is missing, <code>earmark setup</code> fetches into a folder of its own.</p>
+<h3>Claude Code</h3>
+{{code sh}}
+/plugin marketplace add ecodrix/earmark
+/plugin install earmark@ecodrix-earmark
+{{end}}
+<h3>Codex, Cursor and other agents</h3>
+{{code sh}}
+npx skills add ecodrix/earmark
+{{end}}
+<h3>A terminal</h3>
+{{code sh}}
+pipx install "earmark[ffmpeg] @ git+https://github.com/ecodrix/earmark"
+earmark selftest
+{{end}}
+<h3>Claude app</h3>
+<p>Download <code>earmark.skill</code> from the <a href="{{repo}}/releases">releases</a> and add it as a skill.</p>
+<h3>Inside your own app</h3>
+<p>One command copies it into your project and tests the copy. The MIT licence lets you sell what you build. <a href="{{repo}}/blob/main/skills/earmark/references/apps.md">How to call it from Node or Python</a></p>
+</div>
+</section>
+
+<section>
+<h2>How fast, how right</h2>
+<div class="run">
+<div class="rows"><table>
+<thead><tr><th>File</th><th>Time on two small cores</th></tr></thead>
+<tbody>
+<tr><th scope="row">A line of voice-over</th><td>under 1 s</td></tr>
+<tr><th scope="row">A 36-second reel in 1080p</th><td>4 s</td></tr>
+<tr><th scope="row">A 42-minute podcast</th><td>26 s</td></tr>
+<tr><th scope="row">An hour of 1080p video</th><td>66 s</td></tr>
+<tr><th scope="row">The same file again</th><td>0.1 s</td></tr>
+</tbody>
+</table></div>
+<p>Every reading was measured against files with a known answer: 176 songs, voices in Telugu, Hindi and English, hundreds of mixes. The results are public, the weak ones too. <a href="{{repo}}/blob/main/skills/earmark/references/music.md#6-how-good-it-is">Test scores</a></p>
+</div>
+</section>
+
+<section id="guides">
+<h2>Guides</h2>
+<div class="run">
+{{guides}}
+</div>
+</section>
+
+<section>
+<h2>Questions</h2>
+<div class="run">
+<details><summary>Is anything uploaded?</summary><p>No. It runs on your computer with ffmpeg and two small models that come with it. No account, no key, no network.</p></details>
+<details><summary>Can it repair the file for me?</summary><p>It says what to do and how much. Your agent, your editor or a line of ffmpeg does it. That way nothing changes that you did not ask for.</p></details>
+<details><summary>Does it check what is said?</summary><p>No. Words and pronunciation need speech-to-text. earmark tells how loud, how clear and how even the voice is.</p></details>
+<details><summary>Can it tell whether the music is good?</summary><p>No, and it says so. It gives you up to four places to listen to, usually less than a minute in all.</p></details>
+<details><summary>What may I do with it?</summary><p>Everything the MIT licence allows: use it at work, change it, put it into a product you sell. One of the two models, the one that guesses instruments, learned from music collections with terms of their own. For a product you can leave it out.</p></details>
+<details><summary>Who speaks in the clip?</summary><p>Nobody. The voice is Kokoro, an open speech model, and the music is made from formulas. The four mistakes were put in on purpose, and the reading under it is what earmark printed.</p></details>
+<details><summary>Is this the Elixir Markdown parser?</summary><p>No, that is another project with the same name. This one checks audio and video.</p></details>
+</div>
+</section>
+</main>

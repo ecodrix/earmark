@@ -1,0 +1,74 @@
+title: Can Claude listen to audio or watch video? | earmark
+description: Not directly. Claude takes text, pictures and documents. How to give Claude Code ears with a free local tool, and when a transcript or a person is the better answer.
+heading: Can Claude listen to audio or watch video?
+short: Can Claude listen to audio?
+about: What works for Claude Code and sound files, and what does not
+date: 2027-01-01
+order: 1
+
+<header class="top">
+{{bar}}
+<div>
+<h1>Can Claude listen to audio or watch video?</h1>
+<p class="lead">Not directly. Claude works with text, pictures and documents. Its help page lists PDF, Word files, JPEG and more, but no sound and no video (checked in January 2027). What works is to turn the file into something Claude can read: words, pictures, or measurements with times.</p>
+</div>
+</header>
+<main id="text">
+
+<section>
+<h2>Which way for which question</h2>
+<div class="run">
+<div class="rows"><table class="stack">
+<thead><tr><th>You want to know</th><th>Give Claude</th></tr></thead>
+<tbody>
+<tr><th scope="row">What was said</th><td>A transcript. Any speech-to-text tool makes one, Whisper runs on your own machine</td></tr>
+<tr><th scope="row">What is on the screen</th><td>A few frames of the video as pictures</td></tr>
+<tr><th scope="row">What is wrong with the sound or the picture, and where</th><td>Measurements with seconds. That is what earmark makes</td></tr>
+<tr><th scope="row">What the music does</th><td>Tempo, key, chords, parts and the second of the drop. earmark prints them as a story</td></tr>
+<tr><th scope="row">Whether it is any good</th><td>Nothing. Listen yourself, or ask a person</td></tr>
+</tbody>
+</table></div>
+</div>
+</section>
+
+<section>
+<h2>Why it guesses</h2>
+<div class="run">
+<p>Ask an agent about an MP3 it cannot open and it may still describe the sound. A <a href="https://github.com/anthropics/claude-code/issues/32096">report from March 2026</a> shows Claude Code doing that: the file could not be read, and the answer spoke of its warm tone all the same. The report was closed without a change.</p>
+<p>An agent that has measurements does not need to guess. It can say "two and a half seconds of silence at 0:10" and repair it.</p>
+</div>
+</section>
+
+<section>
+<h2>Give Claude Code ears</h2>
+<div class="run">
+<p>Two lines, once:</p>
+{{code sh}}
+/plugin marketplace add ecodrix/earmark
+/plugin install earmark@ecodrix-earmark
+{{end}}
+<p>Then ask as you would ask a colleague:</p>
+{{plain}}
+Check out/clip.mp4 before I publish it, and repair what you can.
+{{end}}
+<p>Claude runs earmark on the file and reads lines like these. They come from a 24-second clip with four mistakes, <a href="../">which you can hear on the start page</a>.</p>
+{{reading clip 6}}
+<p>It works on your computer with ffmpeg and numpy. The file is not uploaded, and no second model is asked.</p>
+</div>
+</section>
+
+<section>
+<h2>What it cannot do</h2>
+<div class="run">
+<p>It does not hear words, so a wrong word stays unnoticed without a transcript. It does not know what you meant: silence and a black screen can be on purpose. And it cannot tell whether a voice sounds natural. It lists up to four seconds where a person should listen.</p>
+<p>A model that takes sound can give an opinion on tone. That uploads the file, so ask first when it belongs to somebody else.</p>
+</div>
+</section>
+
+<section>
+<h2>More guides</h2>
+<div class="run">
+{{guides}}
+</div>
+</section>
+</main>

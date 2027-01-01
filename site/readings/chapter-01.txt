@@ -1,0 +1,10 @@
+EARMARK chapter-01.wav  0:40.9  only talking, no music. Checked as audiobook
+FIX
+1 7.1 s OF NOTHING AT THE END. Trim it.
+2 NOISE FLOOR -54 dB RMS, must be -60 or lower. Use a quieter room or light noise reduction, then measure again.
+3 LOUDNESS -26.4 dB RMS, wanted -23 to -18. Raise it 6 dB, limiter at -3.5.
+SOUND -26.4 dB RMS (wants -23 to -18), quietest half second -54 dB, -25.7 LUFS, peak -7.9 dBTP, mono
+VOICE talks 71% of the time, longest pause 0.8 s at 0:27.6, pitch 137 Hz moving 113 to 170. Between the words: no notes, just noise 26 dB under
+YOUR EAR
+0:01.2 does the first line grab you?
+NOT JUDGED words and pronunciation, how natural the voice is

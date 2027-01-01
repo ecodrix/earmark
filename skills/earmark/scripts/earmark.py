@@ -11,8 +11,9 @@ From Python: r = earmark.review("x.mp4", {"for": "short"}); print(earmark.report
 
 Needs ffmpeg and numpy. Works without network, nothing leaves the machine. listen.py is the ear, needs.py holds the rules, both next to this file."""
 import sys, os, re, glob, json, time, shutil, subprocess, hashlib, tempfile, threading, importlib.util
+from concurrent.futures import ThreadPoolExecutor
 
-VERSION = "3.0"
+VERSION = "3.1"
 HERE, WIN = os.path.dirname(os.path.realpath(__file__)), os.name == "nt"
 
 
@@ -122,9 +123,16 @@ def tool(name):
 
 
 def runs(p):
-    """Is there, and starts: a build for another machine is there too."""
+    """Is there, and starts: a build for another machine is there too. Asked once per build, a note in HOME keeps the answer."""
     try:
-        return subprocess.run([p, "-version"], capture_output=True, timeout=60, **({"creationflags": 0x08000000} if WIN else {})).returncode == 0
+        st = os.stat(p)
+        note = os.path.join(HOME, "runs-" + hashlib.sha1(("%s|%d|%d" % (p, st.st_size, st.st_mtime_ns)).encode()).hexdigest()[:12])
+        if os.path.isfile(note):
+            return True
+        ok = subprocess.run([p, "-version"], capture_output=True, timeout=60, **({"creationflags": 0x08000000} if WIN else {})).returncode == 0
+        if ok:
+            open(note, "w").close()
+        return ok
     except (OSError, subprocess.TimeoutExpired):
         return False
 
@@ -154,6 +162,8 @@ LAT = -1.25                                           # a hit shows ~1.25 frames
 PULSE = 0.15                                          # autocorrelation needed before calling it a beat
 BEAT_MIN = 2.0                                        # on-beat energy over the average; a beatless bed scores ~1.2
 HARD, SOFT = 0.30, 0.08                               # scene score of a hard cut, and of a dissolve or slide change
+SMALL = "scale='if(gt(iw,ih),320,-2)':'if(gt(iw,ih),-2,320)':flags=area"                      # the picture as the checks see it: 320 pixels on its long side
+EVERY = 6e10                                          # pixels worth reading one by one, about 16 minutes of 1080p. Above it, and above ten minutes, see glance()
 TARGET = number("LUFS", -14.0)                        # loudness target of `check`. A review has its own, in needs.py
 HOLD = number("HOLD_S", 3.0)                          # `check` lists a held frame shorter than this, and does not flag it
 ALIGN = "aresample=async=1:first_pts=0"               # keep audio on the file's own timeline
@@ -215,10 +225,12 @@ def probe(f):
               and not s.get("disposition", {}).get("attached_pic")), None)
     a = next((s for s in j["streams"] if s["codec_type"] == "audio"), None)
     d = {"dur": round(float(j["format"].get("duration") or max([float(s.get("duration") or 0) for s in j["streams"]] or [0])), 2), "video": bool(v), "audio": bool(a)}
+    if a:
+        d["channels"] = int(a.get("channels") or 2)
     if v:
         n, m = (v.get("avg_frame_rate") or "0/1").split("/")
         turn = [q.get("rotation", 0) for q in v.get("side_data_list", [])] + [float(v.get("tags", {}).get("rotate", 0))]
-        d.update(w=v["width"], h=v["height"], fps=round(float(n) / float(m), 2) if float(m) else 0, turned=any(int(q) % 180 for q in turn))
+        d.update(codec=v.get("codec_name"), w=v["width"], h=v["height"], fps=round(float(n) / float(m), 2) if float(m) else 0, turned=any(int(q) % 180 for q in turn))
     return d if d["dur"] else dict(d, dur=counted(f))
 
 
@@ -227,12 +239,15 @@ def probe_with_ffmpeg(f):
     if "Duration:" not in err:
         raise Stop("this is not a sound or video file that ffmpeg can read: %s (%s)" % (os.path.basename(f), err.strip().splitlines()[-1][-160:] if err.strip() else "no reason given"))
     t, lines = re.search(r"Duration: (\d+):(\d\d):(\d\d\.\d+)", err), [q for q in err.splitlines() if re.match(r"\s*Stream #", q)]
-    v, a = next((q for q in lines if ": Video:" in q and "attached pic" not in q), None), any(": Audio:" in q for q in lines)
-    d = {"dur": round(int(t.group(1)) * 3600 + int(t.group(2)) * 60 + float(t.group(3)), 2) if t else counted(f), "video": bool(v), "audio": a}
+    v, a = next((q for q in lines if ": Video:" in q and "attached pic" not in q), None), next((q for q in lines if ": Audio:" in q), None)
+    d = {"dur": round(int(t.group(1)) * 3600 + int(t.group(2)) * 60 + float(t.group(3)), 2) if t else counted(f), "video": bool(v), "audio": bool(a)}
+    if a:                                             # "mono", "stereo", "5.1(side)", "1 channels"
+        k = (re.search(r" Hz, ([\w.]+)", a) or [0, "stereo"])[1]
+        d["channels"] = {"mono": 1, "stereo": 2}.get(k) or sum(int(q) for q in re.findall(r"\d+", k)) or 2
     if v:
         size, fps = re.search(r"[ ,](\d{2,5})x(\d{2,5})[ ,]", v + " "), re.search(r"([\d.]+) fps", v)
         turn = re.findall(r"rotat(?:e\s*:|ion of)\s*(-?[\d.]+)", err)
-        d.update(w=int(size.group(1)), h=int(size.group(2)), fps=float(fps.group(1)) if fps else 0, turned=any(int(float(q)) % 180 for q in turn))
+        d.update(codec=(re.search(r"Video: (\w+)", v) or [0, None])[1], w=int(size.group(1)), h=int(size.group(2)), fps=float(fps.group(1)) if fps else 0, turned=any(int(float(q)) % 180 for q in turn))
     return d
 
 
@@ -402,9 +417,9 @@ def video(f, dur, more="[y]nullsink", maps=(), src=None):
     """One pass over the video: hard cuts, black, held frames, dissolves, and the picture at 48 x 48 six times a second. Decoding is
     the slow part, so whatever else is wanted is made in the same pass: more reads the 320-pixel picture from [y], maps says where it goes.
     Black means black: one word of white text on a dark design (0.05% of the picture) is enough not to be."""
-    fc = (f"[0:v]scale=320:-2,split=3[x][z][y];[z]fps=6,scale=48:48,format=gray[move];[x]blackdetect=d=0.2:pix_th=0.10:pic_th=0.9995,"
+    fc = (f"[0:v]{SMALL},split=3[x][z][y];[z]fps=6,scale=48:48,format=gray[move];[x]blackdetect=d=0.2:pix_th=0.10:pic_th=0.9995,"
           f"select='gt(scene,{SOFT})+eq(n,0)',metadata=print[cuts];{more}")               # the first frame always passes: since version 7 ffmpeg fails when nothing does
-    rc, out, err = run(["ffmpeg", "-hide_banner", "-nostats", *(src or ["-i", f]), "-filter_complex", fc, "-map", "[cuts]", "-f", "null", "-", "-map", "[move]", "-f", "rawvideo", "pipe:1", *maps])
+    rc, out, err = run(["ffmpeg", "-hide_banner", "-nostats", "-skip_loop_filter", "noref", *(src or ["-i", f]), "-filter_complex", fc, "-map", "[cuts]", "-f", "null", "-", "-map", "[move]", "-f", "rawvideo", "pipe:1", *maps])
     if rc and maps:                                   # the extra could not be made (no font, say): the cuts still matter
         raise RuntimeError(err.strip()[-200:])
     seen = []                                         # (seconds, scene score) of every frame that changed enough
@@ -669,27 +684,117 @@ def part(name):
     return sys.modules[key]
 
 
-def look(f, p, od, src, dur):
-    """All that is wanted from the picture, in one pass. film: 12 small frames in a row, for the map. move: how much changes, per second."""
+def packets(f, src):
+    """Every stored picture by its size, without decoding one: seconds, bytes, is it a key frame. In the order they are shown."""
+    tick, rows = 1.0, []
+    for q in run(["ffmpeg", "-v", "error", *src, "-map", "0:v:0", "-c", "copy", "-f", "framecrc", "-"])[1].decode("ascii", "replace").splitlines():
+        if q.startswith("#tb"):
+            a, b = q.split(":")[1].split("/")
+            tick = int(a) / int(b)
+        elif q[:1].isdigit():
+            c = q.split(",")
+            rows.append((int(c[2] if int(c[2]) > -2 ** 62 else c[1]) * tick, int(c[4]), "F=" not in q))
+    t, size, key = np.array(sorted(rows) or np.zeros((0, 3))).T
+    return t, size, key > 0
+
+
+def runs_of(yes):
+    """Where a row of yes and no says yes: [(first, last), ...]"""
+    d = np.diff(np.r_[0, np.asarray(yes, int), 0])
+    return list(zip(np.flatnonzero(d > 0), np.flatnonzero(d < 0) - 1))
+
+
+def glance(f, src, dur, raw, film, codec=None):
+    """A long or very large video by its key frames, the whole pictures that a video file holds every few seconds: about twenty times faster than every
+    frame. What happens between two of them shows in the sizes: a black picture takes almost no bytes, so those places are read frame by frame."""
+    fc = (f"[0:v]select='isnan(prev_selected_t)+gte(t-prev_selected_t,0.5)',{SMALL},select='gte(scene,0)',metadata=print,split[a][b];"
+          f"[a]scale=96:96:flags=area,format=gray,setpts=N/25/TB,fps=25[small];[b]{film}[film]")
+    a, kw, quiet, first = ["-discard", "nokey", "-skip_frame", "nokey", *src], {}, {"creationflags": 0x08000000} if WIN else {}, None
+    if codec in ("vp8", "vp9"):                       # whose decoder cannot skip: a first ffmpeg hands over nothing but key frames
+        first = subprocess.Popen([ffmpeg(), "-nostdin", "-v", "error", *src, "-map", "0:v:0", "-c", "copy", "-bsf:v", "noise=drop='not(key)'", "-f", "nut", "-"], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, **quiet)
+        a, kw = ["-f", "nut", "-i", "-"], {"stdin": first.stdout}
+    p = subprocess.run([ffmpeg(), "-nostdin", "-hide_banner", "-nostats", *a, "-filter_complex", fc, "-map", "[small]", "-f", "rawvideo", "pipe:1", "-map", "[film]", "-f", "rawvideo", "-y", raw], stderr=subprocess.PIPE, stdout=subprocess.PIPE, **kw, **quiet)
+    if first:                                        # let go of the pipe, so that the first one ends when the second gave up
+        first.stdout.close()
+        first.wait()
+    err = p.stderr.decode("utf-8", "replace")
+    G, at = np.frombuffer(p.stdout[:len(p.stdout) // 9216 * 9216], np.uint8).reshape(-1, 96, 96), np.array([float(q) for q in re.findall(r"pts_time:\s*(-?[\d.]+)", err)])
+    n = min(len(G), len(at))
+    if not n:
+        raise RuntimeError(err.strip()[-200:] or "no picture in it")
+    G, at, (t, size, key) = G[:n], at[:n], packets(f, src)
+    change = np.abs(np.diff(G.astype(np.float32), axis=0)).mean((1, 2)) / 255
+    same = np.abs(np.diff(G.reshape(n, 48, 2, 48, 2).mean((2, 4)), axis=0)).max((1, 2)) < 5 if n > 1 else []
+    edge, few, big = np.r_[0.0, at, dur], np.zeros(len(t), bool), t
+    near = [(edge[i], edge[j + 2]) for i, j in runs_of((G <= 25).mean((1, 2)) >= .9995)]         # black key frames: from the one before them to the one after them
+    if (~key).any():
+        most = win_view(np.pad(size, 2, mode="edge"), 5).max(1)                                  # the biggest of five in a row: many encoders store every second picture small
+        twin = np.r_[False, np.abs(np.diff(size)) <= 2]                                          # a steady bit rate fills empty pictures up to one and the same size
+        few, big = (most <= max(1.5 * np.percentile(size[~key], 1) + 30, .08 * np.median(most))) | twin | np.r_[twin[1:], False], t[key | (size > .5 * np.percentile(size[~key], 75))]
+    near += sorted(((t[i], t[j]) for i, j in runs_of(few) if t[j] - t[i] >= .1 and key[i:j + 1].sum() < 2), key=lambda q: q[0] - q[1])              # longer ones hold two key frames, which have told already
+    todo, left, joined = [], 180.0, []                # at most three minutes frame by frame, the likeliest places first
+    for a, b in near:
+        a, b = max(0.0, float(a) - .5), min(dur, float(b) + .5)
+        if b - a <= left:
+            left -= b - a
+            todo.append([a, b])
+    for a, b in sorted(todo):
+        if joined and a <= joined[-1][1] + 1:
+            joined[-1][1] = max(b, joined[-1][1])
+        else:
+            joined.append([a, b])
+    ss, rest = float(src[src.index("-ss") + 1]) if "-ss" in src else 0.0, src[src.index("-i"):]
+    with ThreadPoolExecutor(3) as some:
+        got = list(some.map(lambda q: video(f, q[1] - q[0], src=["-ss", "%.3f" % (ss + q[0]), "-t", "%.3f" % (q[1] - q[0])] + rest), joined))
+    back = lambda k: [[a + x, a + y] for (a, _), g in zip(joined, got) for x, y in g[k]]
+    held, still = back(2), []
+    for i, j in runs_of(same):                        # held from before its first key frame to after its last one: as far as nothing big was stored
+        a, b = np.searchsorted(big, at[i] - .01) - 1, np.searchsorted(big, at[j + 1] + .01)
+        held.append([big[a] if a >= 0 else 0.0, big[b] if b < len(big) else dur])
+    for a, b in sorted(held):
+        if still and a <= still[-1][1] + .2:
+            still[-1][1] = max(b, still[-1][1])
+        else:
+            still.append([a, b])
+    tidy = lambda rows: [[round(float(a), 2), round(float(b), 2)] for a, b in rows]
+    return [], [round(float(q), 2) for q in at[1:][change > SOFT]], tidy(back(1)), tidy(still), round(dur / n, 1)
+
+
+def look(f, p, od, src, dur, every=False):
+    """All that is wanted from the picture, in one pass. film: 12 small frames in a row, for the map. move: how much changes, per second.
+    Long and very large videos are read by their key frames, unless every frame is asked for."""
     w, h = (p["h"], p["w"]) if p["turned"] else (p["w"], p["h"])
     a, b, raw = 110, max(2, min(170, int(110 * h / max(w, 1))) // 2 * 2), os.path.join(od, "film-%d-%d.raw" % (os.getpid(), threading.get_ident()))
+    film, d, keys = f"fps={12 / max(dur, .1):.6f},scale={a}:{b}:force_original_aspect_ratio=increase,crop={a}:{b},format=rgb24", (), {}
     try:
-        cuts, black, still, soft, d = video(f, dur, f"[y]fps={12 / max(dur, .1):.5f},scale={a}:{b}:force_original_aspect_ratio=increase,crop={a}:{b},format=rgb24[film]",
-                                            ["-map", "[film]", "-f", "rawvideo", "-y", raw], src)
+        if not every and (dur > part("listen").MAX_S + 5 or w * h * (p["fps"] or 30) * dur > EVERY):
+            try:
+                cuts, soft, black, still, keys["key_frame_every_s"] = glance(f, src, dur, raw, film, p.get("codec"))
+            except RuntimeError:                      # an ffmpeg before 5 cannot pick the key frames out of a VP9 file: then every frame after all
+                every = True
+        else:
+            every = True
+        if every:
+            cuts, black, still, soft, d = video(f, dur, f"[y]{film}[film]", ["-map", "[film]", "-f", "rawvideo", "-y", raw], src)
     except RuntimeError as e:
         raise Stop("ffmpeg cannot read the picture of %s: %s. For the sound alone, hand over the sound as a file of its own" % (os.path.basename(f), str(e).strip().splitlines()[-1][-160:] if str(e).strip() else "no reason given"))
     z = np.fromfile(raw, np.uint8)
     os.remove(raw)
     z = z[:len(z) // (a * b * 3) * a * b * 3].reshape(-1, b, a, 3)[:12]
     return dict(cuts=cuts, soft=soft, film=np.concatenate(list(z), 1) if len(z) else None, move=np.array([c.mean() for c in np.array_split(d, max(2, len(d) // 6))]) if len(d) >= 24 else None,
-                facts=dict(black=black, still=still, still_share=round(sum(y - x for x, y in still) / max(dur, .1), 2), frame="%dx%d" % (w, h), fps=p["fps"]))
+                facts=dict(black=black, still=still, still_share=round(sum(y - x for x, y in still) / max(dur, .1), 2), frame="%dx%d" % (w, h), fps=p["fps"], **keys))
 
 
-def measure(f, ss=None, t=None, song=False, voice=False, fresh=False):
+def kept(f, **opt):
+    """Where the readings of this file are kept: one place per file, version and way of reading."""
+    key = json.dumps([VERSION, sorted((k, str(v)) for k, v in opt.items() if v), os.path.isfile(os.path.join(HERE, "names.npz"))])
+    return os.path.join(outdir("review" + hashlib.sha1(key.encode()).hexdigest()[:6], f), "result.json")
+
+
+def measure(f, ss=None, t=None, song=False, voice=False, fresh=False, every=False):
     """One look and one listen, side by side: everything there is to know about the file, as a dict without any opinion. Kept on disk, so the same file again costs nothing."""
-    opt, m = {k: v for k, v in (("ss", ss), ("t", t), ("song", song), ("voice", voice)) if v}, part("listen")
-    od = outdir("review" + hashlib.sha1(json.dumps([VERSION, sorted((k, str(v)) for k, v in opt.items()), os.path.isfile(os.path.join(HERE, "names.npz"))]).encode()).hexdigest()[:6], f)
-    cache = os.path.join(od, "result.json")
+    opt, m, cache = {k: v for k, v in (("ss", ss), ("t", t), ("song", song), ("voice", voice), ("every", every)) if v}, part("listen"), kept(f, ss=ss, t=t, song=song, voice=voice, every=every)
+    od = os.path.dirname(cache)
     if fresh or not os.path.isfile(cache):
         m.FFMPEG, p = ffmpeg(), probe(f)
         if p["dur"] < .06 and not p["audio"]:
@@ -699,12 +804,13 @@ def measure(f, ss=None, t=None, song=False, voice=False, fresh=False):
         if dur <= 0:
             raise Stop("the window starts after the end of the file")
         src = (["-ss", str(ss)] if ss else []) + (["-t", str(t)] if t else []) + ["-i", f]
-        eyes = Beside(look, f, p, od, src, dur) if p["video"] else None                            # picture, loudness and music are measured at the same time
+        eyes = Beside(look, f, p, od, src, dur, every) if p["video"] else None                            # picture, loudness and music are measured at the same time
         loud = Beside(loudness, f, dur, -40, src) if p["audio"] else None
         try:
             if not loud:
                 raise m.Nothing("no sound track")
-            R = m.long(f, opt, eyes, dur, od) if dur > m.MAX_S + 5 else m.listen(f, opt, eyes, od)
+            heard = dict(opt, one_channel=p.get("channels") == 1)
+            R = m.long(f, heard, eyes, dur, od) if dur > m.MAX_S + 5 else m.listen(f, heard, eyes, od)
         except m.Nothing as e:
             R = dict(e.known, file=os.path.basename(f), music=False, voice=None, note=str(e))
             if eyes:
@@ -715,7 +821,7 @@ def measure(f, ss=None, t=None, song=False, voice=False, fresh=False):
             L, sil = loud.get()
             if L["lufs"] is not None and L["lufs"] <= -69 and (L["true_peak_db"] or -99) > -40:    # the loudness rule needs 0.4 s of sound, a click is shorter
                 L["lufs"] = None
-            R["sound"] = dict(L, silences=[[round(a, 2), round(b, 2)] for a, b in sil], **{k: R.pop(k) for k in ("rms_db", "floor_db", "curve") if k in R})
+            R["sound"] = dict(L, channels=p["channels"], silences=[[round(a, 2), round(b, 2)] for a, b in sil], **{k: R.pop(k) for k in ("rms_db", "floor_db", "curve") if k in R})
         if R["voice"] and not R["music"]:
             hz = pitch(pcm(f, ["-t", "300"] + src))
             if hz and "f0_hz" in hz:
@@ -728,19 +834,19 @@ def measure(f, ss=None, t=None, song=False, voice=False, fresh=False):
         return dict(json.load(fh), file=os.path.basename(f))
 
 
-def review(f, settings=None, ss=None, t=None, song=False, voice=False, land=None, want=None, fresh=False):
+def review(f, settings=None, ss=None, t=None, song=False, voice=False, land=None, want=None, fresh=False, every=False):
     """One file against the rules for its purpose. settings: a dict or a path to an earmark.json; without it the nearest earmark.json counts.
     Returns everything measured, plus fix (what to repair, worst first), your_ear (where a person has to listen) and need (the rules used)."""
     if not os.path.isfile(f):
         raise Stop("not found: " + f)
     needs, m = part("needs"), part("listen")
     own = settings if isinstance(settings, dict) and "_from" in settings else needs.settings(f, settings)
-    R, kind = measure(f, ss, t, song, voice, fresh), own.get("for")
+    R, kind = measure(f, ss, t, song, voice, fresh, every), own.get("for")
     if not (song or voice):                           # the purpose settles what the ear could not: in a song the voice sings, in a podcast it talks
         if kind in ("song", "loop") and R["voice"]:
-            R = measure(f, ss, t, True, False, fresh)
+            R = measure(f, ss, t, True, False, fresh, every)
         elif kind in ("take", "podcast", "audiobook") and R.get("singer"):
-            R = measure(f, ss, t, False, True, fresh)
+            R = measure(f, ss, t, False, True, fresh, every)
     needs.judge(R, own)
     if R["music"] and not R.get("unread"):
         if land is not None:
@@ -752,9 +858,9 @@ def review(f, settings=None, ss=None, t=None, song=False, voice=False, land=None
     return R
 
 
-def report(R, full=False):
-    """The review as plain text, about twenty lines. full adds the bar by bar table."""
-    return part("listen").report(R, full)
+def report(R, full=False, fixes=False):
+    """The review as plain text, about twenty lines. full adds the bar by bar table, fixes leaves only what to repair."""
+    return part("listen").report(R, full, fixes)
 
 
 def files_in(paths):
@@ -768,6 +874,16 @@ def files_in(paths):
         else:
             out.append(p)
     return out
+
+
+def together(files, words, **opt):
+    """Several files at once, one helper per core. They only fill the store of readings, and many() then finds every answer there."""
+    left = [f for f in files if not os.path.isfile(kept(f, **opt))]
+    n = min(len(left), os.cpu_count() or 1, 6)
+    if n > 1 and not os.environ.get("EARMARK_HELPER"):
+        env = dict(os.environ, EARMARK_HELPER="1", EARMARK_DIR=HOME, **{k: "1" for k in ("OPENBLAS_NUM_THREADS", "OMP_NUM_THREADS", "MKL_NUM_THREADS", "VECLIB_MAXIMUM_THREADS")})
+        for job in [subprocess.Popen([sys.executable, "-I", os.path.join(HERE, "earmark.py"), *left[i::n], *words], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, env=env, **({"creationflags": 0x08000000} if WIN else {})) for i in range(n)]:
+            job.wait()
 
 
 def many(files, go, as_json):
@@ -835,7 +951,7 @@ def bundle(to, names=True):
         shutil.copyfile(os.path.join(HERE, q), os.path.join(d, q))
     if not names and os.path.isfile(os.path.join(d, "names.npz")):
         os.remove(os.path.join(d, "names.npz"))
-    run_it = [sys.executable, "-I", os.path.join(d, "earmark.py")]
+    run_it = [sys.executable, "-I", "-B", os.path.join(d, "earmark.py")]                            # -B: leave no __pycache__ in the copy
     if subprocess.call(run_it + ["selftest"]):
         raise Stop("the copy in %s does not pass its own test" % d)
     print("earmark %s is in %s (%.1f MB). The app calls it like this and reads one line of JSON:\n  python3 -I %s FILE --json" % (VERSION, d, sum(os.path.getsize(os.path.join(d, q)) for q in os.listdir(d) if os.path.isfile(os.path.join(d, q))) / 1e6, os.path.join(d, "earmark.py")))
@@ -874,8 +990,8 @@ def selftest():
     return not bad
 
 
-USAGE = """usage: earmark.py FILE or FOLDER ... [--for PURPOSE] [--config FILE or JSON] [--ignore id,id] [--full] [--json] [--strict] [--fresh]
-                  [--ss S --t SECONDS] [--land SECOND] [--want bpm=92,key=Am,hit=12.4,end=30] [--song | --voice]
+USAGE = """usage: earmark.py FILE or FOLDER ... [--for PURPOSE] [--config FILE or JSON] [--ignore id,id] [--full | --fixes | --json] [--strict] [--fresh]
+                  [--ss S --t SECONDS] [--land SECOND] [--want bpm=92,key=Am,hit=12.4,end=30] [--song | --voice] [--every-frame]
        earmark.py check FILE [--ss S --t SECONDS] | ab PLAIN SHAPED | captions VOICE_TRACK SUBS.srt | beats MUSIC [VIDEO]
        earmark.py selftest | setup | bundle DIR [--no-names] | purposes
 purposes: short, video, podcast, audiobook, tv, tv-us, song, take, loop, sound, study"""
@@ -906,7 +1022,7 @@ def main():
         else:
             a.append(sys.argv[i])
         i += 1
-    flag = {k: k in a for k in ("--fresh", "--json", "--song", "--voice", "--full", "--strict", "--no-names")}
+    flag = {k: k in a for k in ("--fresh", "--json", "--song", "--voice", "--full", "--strict", "--no-names", "--every-frame", "--fixes")}
     a, fresh = [x for x in a if x not in flag], flag["--fresh"]
     if {"--version", "-v"} & set(a):
         print("earmark " + VERSION)
@@ -938,12 +1054,17 @@ def main():
                 raise Stop("not found: " + f)
         if not files:
             raise Stop("no sound or video files in " + ", ".join(a))
-        go = lambda f: review(f, needs.settings(f, opt.get("config"), **{k: opt.get(k) for k in ("for", "ignore")}), opt.get("ss"), opt.get("t"), flag["--song"], flag["--voice"], opt.get("land"), opt.get("want"), fresh)
+        how = dict(ss=opt.get("ss"), t=opt.get("t"), song=flag["--song"], voice=flag["--voice"], every=flag["--every-frame"])
+        go = lambda f: review(f, needs.settings(f, opt.get("config"), **{k: opt.get(k) for k in ("for", "ignore")}), land=opt.get("land"), want=opt.get("want"), fresh=fresh and len(files) == 1, **how)
         if len(files) == 1:
             R = go(files[0])
-            print(json.dumps(R, separators=(",", ":"), default=float) if flag["--json"] else report(R, flag["--full"]))
+            print(json.dumps(R, separators=(",", ":"), default=float) if flag["--json"] else report(R, flag["--full"], flag["--fixes"]))
             bad = len(R["fix"])
         else:
+            for f in files if fresh else ():
+                if os.path.isfile(kept(f, **how)):
+                    os.remove(kept(f, **how))
+            together(files, [q for k in ("for", "config", "ignore", "ss", "t") if k in opt for q in ("--" + k, opt[k])] + [k for k in ("--song", "--voice", "--every-frame") if flag[k]], **how)
             bad = many(files, go, flag["--json"])
         return 3 if bad and flag["--strict"] else 0
     files = a[1:3] if a[0] == "beats" else a[1:need[a[0]]]

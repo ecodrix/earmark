@@ -15,7 +15,7 @@ KINDS = {
     "short": dict(about="reel, short, story, ad: anything up to 3 minutes", loudness=[-16, -14, -12], pause=.8, start=.5, end=1.5, still=3, over=[10, 28]),
     "video": dict(about="longer video: YouTube, course, film, screen recording", loudness=[-16, -14, -12], pause=2, start=2, still=10, over=[10, 28]),
     "podcast": dict(about="talk to listen to: podcast, interview, lecture", loudness=[-17, -16, -14], pause=3, start=2, leave=CUTS),
-    "audiobook": dict(about="a read chapter (ACX rules)", rms=[-23, -18], floor=-60, peak=-3, pause=4, start=5, end=6, noise=None, leave=CUTS),
+    "audiobook": dict(about="a read chapter (ACX rules)", rms=[-23, -18], floor=-60, peak=-3, pause=4, start=5, end=5, noise=None, length=[0, 7200], leave=CUTS),
     "tv": dict(about="European television (EBU R 128)", loudness=[-23.5, -23, -22.5], pause=3, start=3, still=10, line=None, leave=CUTS),
     "tv-us": dict(about="American television (ATSC A/85)", loudness=[-26, -24, -22], peak=-2, pause=3, start=3, still=10, line=None, leave=CUTS),
     "song": dict(about="a finished song or music track", end=6),
@@ -141,12 +141,15 @@ def need_for(R, own):
     n = dict(BASE, **KINDS[kind])
     if kind == "sound" and "for" not in own and R["dur"] > 10:                                 # rain, a street, a room: a recording, not a button click
         n.update(start=BASE["start"], end=BASE["end"])
+    mine = "loudness" in own or "~loudness" in own
+    if n["loudness"] and (R.get("sound") or {}).get("channels") == 1 and not mine:              # two speakers play one channel 3 dB louder than a meter shows: -19 is the -16 of stereo
+        n["loudness"] = [q - 3 for q in n["loudness"]]
     n.update({k[1:]: v for k, v in own.items() if k[0] == "~" and n.get(k[1:]) is not None})
     n.update({k: v for k, v in own.items() if k in BASE})
     if n["over"]:
         n["over"] = [KINDS[kind].get("over", BASE["over"])[1] if q == "as before" else q for q in n["over"]]
     n["leave"] = sorted(set(KINDS[kind].get("leave", [])) | set(own.get("ignore", [])))
-    return dict({k: v for k, v in n.items() if k != "about"}, **{"for": kind, "guessed": "for" not in own, "settings": own.get("_from")})
+    return dict({k: v for k, v in n.items() if k != "about"}, **{"for": kind, "guessed": "for" not in own, "settings": own.get("_from"), "own_loudness": mine})
 
 
 def judge(R, own=None):
@@ -212,6 +215,15 @@ def judge(R, own=None):
     if gap is not None and least is not None and gap < least:
         near = (v.get("weakest") or [None])[0]
         add("music_loud", "MUSIC CROWDS THE VOICE, %.0f dB apart%s" % (gap, ", most at " + clock(near) if near is not None and (R.get("long") or R.get("plays")) else ""), "Take the music down about %d dB%s. 15 to 20 apart is comfortable" % (round(15 - gap), " there" if R.get("plays") else ""), near, gain_db=-round(15 - gap))
+    lv = sorted(q for _, q in (v or {}).get("levels") or [])
+    soft = [t for t, q in v["levels"] if N["line"] is not None and len(lv) >= 4 and q <= lv[len(lv) // 2] - N["line"]] if lv else []               # there the voice is at fault, and lines() says so
+    k = [q for q in (v or {}).get("crowded", []) if q[0] not in soft]
+    if k and least is not None and not (gap is not None and gap < least):                        # fine on the whole, but a sentence or two drown
+        close = max(0, min(g for *_, g in k))
+        add("music_loud", "MUSIC CROWDS THE VOICE at %s, about %d dB apart there" % (", ".join(clock(a) for a, _, _ in k[:6]) + (" ..." if len(k) > 6 else ""), close),
+            "Take the music down about %d dB under %s. 15 to 20 apart is comfortable" % (15 - close, "that sentence" if len(k) == 1 else "those sentences"), k[0][0], gain_db=close - 15, spots=[[a, b] for a, b, _ in k])
+        if not gone("music_loud"):
+            ear.append([k[0][0], "is every word clear over the music?"])
     far = under.get("under_db_phone", 0) if R["music"] else 0
     if most is not None and far >= most and under.get("kind") == "music":
         low = far - under["under_db"] >= 6

@@ -1,0 +1,12 @@
+EARMARK episode-12.mp3  1:00.8  voice, with music in places. Checked as podcast
+FIX
+1 DEAD AIR 5.1 s at 0:34.2. Close the gap, or let the music carry it.
+2 TWO LEVELS OF VOICE, 9 dB apart. Quieter from 0:12.5 in 6 of 13 lines. Probably two people or two takes. Raise the quieter one before the mix.
+3 LOUDNESS -20.7 LUFS, target -16. Raise the whole mix 5 dB, limiter at -1.5.
+SOUND -20.7 LUFS (wants -16), peak -2.3 dBTP, narrow
+VOICE talks 62% of the time, longest pause 5.1 s at 0:34.2, 11 dB over the music. Between the words, away from the music: silence
+MUSIC plays 0:00.0-0:07.4, 0:54.3-1:00.8. Too short to read its beat and key
+YOUR EAR
+0:06.8 does the first line grab you?
+0:34.2 dead air, or a pause on purpose?
+NOT JUDGED words and pronunciation, how natural the voice is, whether the music suits the story

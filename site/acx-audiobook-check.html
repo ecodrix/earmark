@@ -1,0 +1,79 @@
+title: ACX check: is your audiobook chapter ready? | earmark
+description: ACX wants -23 to -18 dB RMS, peaks of -3 dB at most and a noise floor of -60 dB or lower. How to check every chapter on your own computer before you submit.
+heading: ACX check: is your audiobook chapter ready?
+short: ACX check for audiobooks
+about: RMS, peak, noise floor and room tone, chapter by chapter
+date: 2027-01-01
+order: 3
+
+<header class="top">
+{{bar}}
+<div>
+<h1>ACX check: is your audiobook chapter ready?</h1>
+<p class="lead">A chapter for ACX and Audible has to sit between -23 and -18 dB RMS, peak at -3 dB or lower and stay at -60 dB RMS or lower where nobody speaks. A file may last up to 120 minutes, with no more than 5 seconds of room tone at each end. One command checks all of it.</p>
+</div>
+</header>
+<main id="text">
+
+<section>
+<h2>The rules</h2>
+<div class="run">
+<div class="rows"><table class="stack">
+<thead><tr><th>Rule</th><th>Limit</th><th>In the reading</th></tr></thead>
+<tbody>
+<tr><th scope="row">Loudness</th><td data-l="Limit">-23 to -18 dB RMS</td><td data-l="Line">SOUND, first number</td></tr>
+<tr><th scope="row">Peak</th><td data-l="Limit">-3 dB or lower</td><td data-l="Line">SOUND, peak</td></tr>
+<tr><th scope="row">Noise floor</th><td data-l="Limit">-60 dB RMS or lower</td><td data-l="Line">SOUND, quietest half second</td></tr>
+<tr><th scope="row">Room tone at each end</th><td data-l="Limit">1 to 5 seconds, never more than 5</td><td data-l="Line">FIX, when it is more</td></tr>
+<tr><th scope="row">Length of a file</th><td data-l="Limit">120 minutes</td><td data-l="Line">FIX, when it is more</td></tr>
+</tbody>
+</table></div>
+<p>The full list is on the <a href="https://help.acx.com/s/article/acx-audio-submission-requirements">ACX help page</a>. It also covers things no meter sees, such as credits, one chapter per file and human narration.</p>
+</div>
+</section>
+
+<section>
+<h2>Check a chapter</h2>
+<div class="run">
+{{code sh}}
+earmark chapter-01.wav --for audiobook
+{{end}}
+<p>A test chapter, recorded too quietly in a room that is not quite still:</p>
+{{reading chapter-01}}
+<p>For a whole book give it the folder: <code>earmark book/ --for audiobook</code>. Every chapter gets its line, and you see which one does not match the others.</p>
+</div>
+</section>
+
+<section>
+<h2>Repair in this order</h2>
+<div class="run">
+<ol>
+<li><strong>Noise first.</strong> Raising the level raises the noise by the same amount. Here 6 dB more would lift the floor from -54 to -48.</li>
+<li><strong>Then the level.</strong> Raise it until the middle of the range, about -20 dB RMS, with a limiter that holds the peaks under -3.</li>
+<li><strong>Then the ends.</strong> Cut the room tone to between 1 and 5 seconds. Keep real room tone, not digital silence.</li>
+</ol>
+<p>For the level, ffmpeg does it in one line. 0.668 is -3.5 dB:</p>
+{{code sh}}
+ffmpeg -i chapter-01.wav -af "volume=6dB,alimiter=limit=0.668:level=disabled" chapter-01-louder.wav
+{{end}}
+<p>Then run the check again. <code>--fixes</code> prints only what is still wrong.</p>
+</div>
+</section>
+
+<section>
+<h2>With ffmpeg alone</h2>
+<div class="run">
+{{code sh}}
+ffmpeg -hide_banner -nostats -i chapter-01.wav -af astats=length=0.5:measure_perchannel=none -f null -
+{{end}}
+<p><code>RMS level dB</code> is the loudness ACX means, <code>Peak level dB</code> the peak. <code>RMS trough dB</code> is the quietest half second, which is close to the noise floor.</p>
+</div>
+</section>
+
+<section>
+<h2>More guides</h2>
+<div class="run">
+{{guides}}
+</div>
+</section>
+</main>

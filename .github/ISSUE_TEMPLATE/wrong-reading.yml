@@ -1,0 +1,34 @@
+name: Wrong reading
+description: earmark said something about a file that a person would not agree with
+labels: [bug]
+body:
+  - type: textarea
+    id: said
+    attributes:
+      label: What did earmark print?
+      description: The whole report, or the line that is wrong
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: heard
+    attributes:
+      label: What is really there?
+      placeholder: At 0:14 there is no silence, a quiet piano plays on
+    validations:
+      required: true
+  - type: input
+    id: file
+    attributes:
+      label: What kind of file is it?
+      placeholder: 40-minute podcast, two people, music at both ends
+  - type: textarea
+    id: share
+    attributes:
+      label: The file, or a few seconds of it
+      description: Only if you may share it. This page is public
+  - type: input
+    id: version
+    attributes:
+      label: Output of "earmark --version", and your system
+      placeholder: earmark 3.1, Windows 11

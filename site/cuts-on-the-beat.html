@@ -1,0 +1,71 @@
+title: Do your cuts land on the beat? Check a video | earmark
+description: Check whether the cuts of a video land on the beat and whether the drop is answered on screen. Often one slide of the music repairs all of them at once. Free and offline.
+heading: Do your cuts land on the beat?
+short: Do your cuts land on the beat?
+about: Cuts against the music, and the one slide that repairs them
+date: 2027-01-01
+order: 6
+
+<header class="top">
+{{bar}}
+<div>
+<h1>Do your cuts land on the beat?</h1>
+<p class="lead">People notice when sound comes 45 ms before the picture or 125 ms after it. Inside that window a cut feels right. Most videos that feel off are not full of bad cuts: the whole music track sits a little early or late, and one slide repairs them all.</p>
+</div>
+</header>
+<main id="text">
+
+<section>
+<h2>Check a video</h2>
+<div class="run">
+{{code sh}}
+earmark reel.mp4 --for short
+{{end}}
+<p>In this test video every cut comes 200 ms after the beat:</p>
+{{reading reel-cuts}}
+<p>None of ten cuts is on the beat, and the picture changes too late for the drop. Move the music by 0.20 s and all ten land, the drop too. The chance tells what random cuts would score: 4 of 10 with a chance of 36% means nothing.</p>
+<p>The window of 45 and 125 ms is from the broadcasting recommendation <a href="https://www.itu.int/dms_pubrec/itu-r/rec/bt/R-REC-BT.1359-1-199811-I!!PDF-E.pdf">ITU-R BT.1359</a>.</p>
+</div>
+</section>
+
+<section>
+<h2>Put the drop on your big moment</h2>
+<div class="run">
+<p>You have a logo that lands at 12.4 seconds and a track with a drop. Ask where the track has to start:</p>
+{{code sh}}
+earmark track.wav --land 12.4
+{{end}}
+{{plain}}
+To land the drop on 12.40 s of the video: start the music file at 10.83 s.
+{{end}}
+<p>The rest of the reading tells the track as a story, so you know which part carries which scene: where tension builds, where the drop comes, where it pulls back and how it ends.</p>
+</div>
+</section>
+
+<section>
+<h2>A beat grid for your editor or script</h2>
+<div class="run">
+{{code sh}}
+earmark beats track.wav
+{{end}}
+{{plain}}
+{"bpm":124.5,"pulse":0.87,"period":0.48386,"first":0.25,"strength":2.2,"duration":80.419,"cuts":[],"soft_cuts":[]}
+{{end}}
+<p>Beats fall at <code>first + n * period</code> seconds, here 0.25, 0.73, 1.22 and so on. <code>bpm</code> is null when the track has no steady beat to cut to.</p>
+</div>
+</section>
+
+<section>
+<h2>What it cannot judge</h2>
+<div class="run">
+<p>A cut beside the beat can be meant: before the beat it pushes, on the "and" it swings. earmark only speaks up when all cuts miss by the same amount, or when the picture ignores the biggest moment of the music. In a video over ten minutes it does not time the cuts unless you add <code>--every-frame</code>.</p>
+</div>
+</section>
+
+<section>
+<h2>More guides</h2>
+<div class="run">
+{{guides}}
+</div>
+</section>
+</main>

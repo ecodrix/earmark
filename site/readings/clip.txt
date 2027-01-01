@@ -1,0 +1,19 @@
+EARMARK clip.mp3  0:24.3  voice, with music in places. Checked as short
+FIX
+1 DEAD AIR 2.5 s at 0:10.1. Close the gap, or let the music carry it.
+2 NOTHING TO HEAR FOR THE FIRST 1.8 s. Trim it, start on the first word or note.
+3 MUSIC CROWDS THE VOICE at 0:06.5, about 3 dB apart there. Take the music down about 12 dB under that sentence. 15 to 20 apart is comfortable.
+4 VOICE QUIETER by 8 dB at 0:15.0 than in the other lines. Level the lines before the music goes under.
+SOUND -14.8 LUFS (wants -14), peak -2.0 dBTP, normal
+VOICE talks 62% of the time, longest pause 2.7 s at 0:09.9, 14 dB over the music (24 on a phone). Between the words, away from the music: silence
+STORY of the music from 0:13.5 to 0:24.3
+0:13.5  One steady bed, 11 s, energy 4. Heard: bass, chords.
+0:24.2  Stops dead, on the home chord: sounds finished.
+MUSIC plays 0:01.8-0:10.2, 0:13.5-0:24.3. No beat to tap to. E minor (or A minor). Chords Am | Em | Em | D | Em | Em ... no fixed loop
+GUESS feels quiet, reflective (energy 2/10 fair, mood 4/10 weak)
+YOUR EAR
+0:06.5 is every word clear over the music?
+0:10.1 dead air, or a pause on purpose?
+0:15.0 voice is closest to the music here, is every word clear?
+0:21.2 does the ending feel finished?
+NOT JUDGED words and pronunciation, how natural the voice is, whether the music suits the story

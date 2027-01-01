@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Find black frames, freezes and silence in a video | earmark</title>
+<meta name="description" content="One command lists every black frame, frozen picture and silence in a video with its second. Free, offline, an hour of video in about a minute. With plain ffmpeg too.">
+<link rel="canonical" href="https://ecodrix.github.io/earmark/black-frames-freeze-silence/">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="earmark">
+<meta property="og:title" content="Find black frames, freezes and silence in a video | earmark">
+<meta property="og:description" content="One command lists every black frame, frozen picture and silence in a video with its second. Free, offline, an hour of video in about a minute. With plain ffmpeg too.">
+<meta property="og:url" content="https://ecodrix.github.io/earmark/black-frames-freeze-silence/">
+<meta property="og:image" content="https://ecodrix.github.io/earmark/og.png">
+<meta property="og:image:width" content="1280">
+<meta property="og:image:height" content="640">
+<meta property="og:image:alt" content="A waveform with four red flags on the seconds where something is wrong">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#ffd84a" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#1d2560" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="../icon.svg" type="image/svg+xml">
+<link rel="preload" href="../fonts/head.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="../fonts/text.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../style.css">
+<script src="../page.js" type="module"></script>
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"TechArticle","headline":"Find black frames, frozen pictures and silence in a video","description":"One command lists every black frame, frozen picture and silence in a video with its second. Free, offline, an hour of video in about a minute. With plain ffmpeg too.","url":"https://ecodrix.github.io/earmark/black-frames-freeze-silence/","datePublished":"2027-01-01","dateModified":"2027-01-01","author":{"@type":"Organization","name":"ECODrIx","url":"https://ecodrix.com"},"publisher":{"@type":"Organization","name":"ECODrIx","url":"https://ecodrix.com"},"about":{"@id":"https://ecodrix.github.io/earmark/#earmark"}},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"earmark","item":"https://ecodrix.github.io/earmark/"},{"@type":"ListItem","position":2,"name":"Black frames, freezes and silence","item":"https://ecodrix.github.io/earmark/black-frames-freeze-silence/"}]}]}</script>
+</head>
+<body>
+<a class="skip" href="#text">Skip to the text</a>
+<header class="top">
+<nav class="bar" aria-label="Pages">
+<a class="name" href="../"><svg viewBox="0 0 32 32" aria-hidden="true"><path fill="var(--paper)" d="M3 2h18l8 8v20H3z"/><path fill="var(--ink)" d="M21 2v8h8zM7 17h3v6H7zM12 12h3v14h-3zM17 15h3v9h-3zM22 18h3v4h-3z"/></svg>earmark</a>
+<a href="../#guides">Guides</a>
+<a class="less" href="../#install">Install</a>
+<a href="https://github.com/ecodrix/earmark">GitHub</a>
+</nav>
+<div>
+<h1>Find black frames, frozen pictures and silence in a video</h1>
+<p class="lead">A clip that did not load leaves a black gap. A stuck render leaves a still picture. A muted track leaves a hole. Nobody wants to watch an hour of video to find half a second, so let one command look for it before you upload.</p>
+</div>
+</header>
+<main id="text">
+
+<section>
+<h2>Check an export</h2>
+<div class="run">
+<div class="code has-copy"><pre><code>earmark export.mp4 --for video</code></pre></div>
+<p>A 45-second test video with three faults put in on purpose:</p>
+<div class="sheet read"><pre><code>EARMARK export.mp4  0:45.0  music, nobody talks. Checked as video
+FIX
+1 DEAD AIR 3.2 s at 0:18.2. Close the gap, or let the music carry it.
+2 BLACK PICTURE 0.5 s at 0:12.4. If it is not planned, something did not load there.
+3 PICTURE STANDS STILL 13.0 s at 0:32.0. If it is not planned, add movement or cut.</code></pre></div>
+<p>Each fault has its second and a next step. A picture that stands still most of the time, as slides or a cover do, is not called a fault. Neither are short fades at the start and the end.</p>
+</div>
+</section>
+
+<section>
+<h2>Long videos</h2>
+<div class="run">
+<p>Decoding every frame of an hour takes minutes. earmark reads long videos by their key frames instead and then looks closely where the file stores almost nothing, because that is where the picture is black or still. An hour in 1080p takes 66 seconds on two small cores.</p>
+<p>Across nine encodings (H.264, H.265, VP9, AV1 and MPEG-4) it found 109 of 117 black gaps and called none that was not there. The misses were short gaps, half of them in AV1. <code>--every-frame</code> reads every picture and found all 117.</p>
+</div>
+</section>
+
+<section>
+<h2>Stop a bad export in a script</h2>
+<div class="run">
+<p>With <code>--strict</code> the command ends with code 3 when something needs repair. A render script or a build can stop right there:</p>
+<div class="code has-copy"><pre><code>earmark export.mp4 --for video --strict || exit 1</code></pre></div>
+<p>Want only some of the checks? Leave out the rest by name: <code>--ignore loudness,still</code>. For a program there is <code>--json</code>.</p>
+</div>
+</section>
+
+<section>
+<h2>With ffmpeg alone</h2>
+<div class="run">
+<p>ffmpeg has a filter for each of the three:</p>
+<div class="code has-copy"><pre><code>ffmpeg -hide_banner -nostats -i export.mp4 \
+  -vf "blackdetect=d=0.2:pix_th=0.10:pic_th=0.9995,freezedetect=n=-60dB:d=5" \
+  -af "silencedetect=noise=-40dB:d=2" -f null - 2&gt;&amp;1 | grep -E "black_|freeze_|silence_"</code></pre></div>
+<p>Mind <code>pic_th</code>. By default 98% of dark pixels are enough to call a picture black. In our test video that made 6.5 seconds of a dark blue scene black. With 0.9995 one word of white text is enough to clear it.</p>
+</div>
+</section>
+
+<section>
+<h2>More guides</h2>
+<div class="run">
+<ul class="links">
+<li><a href="../can-claude-listen-to-audio/">Can Claude listen to audio? <span>What works for Claude Code and sound files, and what does not</span></a></li>
+<li><a href="../podcast-loudness-check/">Check a podcast episode <span>Loudness in LUFS, silence, two voices at two levels</span></a></li>
+<li><a href="../acx-audiobook-check/">ACX check for audiobooks <span>RMS, peak, noise floor and room tone, chapter by chapter</span></a></li>
+<li><a href="../music-under-voice-level/">How loud should music be under a voice? <span>The level that works, and how to find the sentence that drowns</span></a></li>
+<li><a href="../cuts-on-the-beat/">Do your cuts land on the beat? <span>Cuts against the music, and the one slide that repairs them</span></a></li>
+</ul>
+</div>
+</section>
+</main>
+
+<footer>
+<div>
+<p>earmark 3.1 by <a href="https://ecodrix.com">ECODrIx</a>. Free under the MIT licence.</p>
+<p><a href="https://github.com/ecodrix/earmark">Code</a></p>
+<p><a href="https://github.com/ecodrix/earmark/releases">Releases</a></p>
+<p><a href="https://github.com/ecodrix/earmark/issues">Tell us what it got wrong</a></p>
+</div>
+</footer>
+</body>
+</html>

@@ -1,0 +1,24 @@
+# earmark
+
+> Free, open-source checker for audio and video files. Finds dead air, music over the voice, wrong loudness, hum and black frames, and names the second. Offline.
+
+Code, MIT licence: https://github.com/ecodrix/earmark
+Install in Claude Code: /plugin marketplace add ecodrix/earmark, then /plugin install earmark@ecodrix-earmark
+Install for other agents: npx skills add ecodrix/earmark
+Install in a terminal: pipx install "earmark[ffmpeg] @ git+https://github.com/ecodrix/earmark"
+
+## Guides
+
+- [Can Claude listen to audio?](https://ecodrix.github.io/earmark/can-claude-listen-to-audio/): What works for Claude Code and sound files, and what does not
+- [Check a podcast episode](https://ecodrix.github.io/earmark/podcast-loudness-check/): Loudness in LUFS, silence, two voices at two levels
+- [ACX check for audiobooks](https://ecodrix.github.io/earmark/acx-audiobook-check/): RMS, peak, noise floor and room tone, chapter by chapter
+- [Black frames, freezes and silence](https://ecodrix.github.io/earmark/black-frames-freeze-silence/): A last look at an export, by hand or in a script
+- [How loud should music be under a voice?](https://ecodrix.github.io/earmark/music-under-voice-level/): The level that works, and how to find the sentence that drowns
+- [Do your cuts land on the beat?](https://ecodrix.github.io/earmark/cuts-on-the-beat/): Cuts against the music, and the one slide that repairs them
+
+## Handbooks
+
+- [How to run it and read it](https://raw.githubusercontent.com/ecodrix/earmark/main/skills/earmark/SKILL.md)
+- [Every purpose, setting and fix](https://raw.githubusercontent.com/ecodrix/earmark/main/skills/earmark/references/purposes.md)
+- [Inside an app, with the JSON](https://raw.githubusercontent.com/ecodrix/earmark/main/skills/earmark/references/apps.md)
+- [Reading music, test scores, every field](https://raw.githubusercontent.com/ecodrix/earmark/main/skills/earmark/references/music.md)
