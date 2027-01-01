@@ -1,6 +1,6 @@
 # earmark
 
-> Free, open-source checker for audio and video files. Finds dead air, music over the voice, wrong loudness, hum and black frames, and names the second. Offline.
+> Free, open-source checker for audio and video. Finds dead air, music over the voice, wrong loudness, hum and black frames, names the second and repairs them.
 
 Code, MIT licence: https://github.com/ecodrix/earmark
 Install in Claude Code: /plugin marketplace add ecodrix/earmark, then /plugin install earmark@ecodrix-earmark
@@ -21,5 +21,6 @@ See it at work on a film with four mistakes: https://ecodrix.github.io/earmark/v
 
 - [How to run it and read it](https://raw.githubusercontent.com/ecodrix/earmark/main/skills/earmark/SKILL.md)
 - [Every purpose, setting and fix](https://raw.githubusercontent.com/ecodrix/earmark/main/skills/earmark/references/purposes.md)
+- [What it repairs, and the plan for an editing program](https://raw.githubusercontent.com/ecodrix/earmark/main/skills/earmark/references/repair.md)
 - [Inside an app, with the JSON](https://raw.githubusercontent.com/ecodrix/earmark/main/skills/earmark/references/apps.md)
 - [Reading music, test scores, every field](https://raw.githubusercontent.com/ecodrix/earmark/main/skills/earmark/references/music.md)

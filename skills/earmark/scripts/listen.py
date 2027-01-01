@@ -292,8 +292,8 @@ def beneath(x, vm, part=None):
         V, G = power(said), power(free)
         t = G @ kw
         G = G[(t <= np.percentile(t, 75)) & (t >= np.median(t) / 1000)]                          # without breaths and without cut-out holes
-        lv, hp = lambda X, q: 10 * np.log10(float((X @ q).mean()) + 1e-14), 1 / (1 + (500 / f) ** 4)
-        out = dict(under_db=round(lv(V, kw) - lv(G, kw), 1), under_db_phone=round(lv(V, kw * hp) - lv(G, kw * hp), 1))
+        mean, hp = lambda X, q: 10 * np.log10(float((X @ q).mean()) + 1e-14), 1 / (1 + (500 / f) ** 4)
+        out = dict(under_db=round(mean(V, kw) - mean(G, kw), 1), under_db_phone=round(mean(V, kw * hp) - mean(G, kw * hp), 1))
         s, need = np.log10(G[:, m] + 1e-14).mean(0), .9 if len(G) >= 25 else 1.1
     elif not len(said) or len(free) >= 12:            # no voice here, or too little of it to compare with
         s, need = np.log10(power(free if len(free) else at)[:, m] + 1e-14).mean(0), .9
@@ -316,7 +316,11 @@ def beneath(x, vm, part=None):
         up = np.minimum(np.r_[np.zeros(4), np.minimum(lv[4:] - lv[1:-3], lv[4:] - lv[:-4])], lv - v + 60) > 8
         i = np.flatnonzero(up & (lv > v - 30) & free)
         hits = float((np.diff(np.r_[-99, i]) > 6).sum() / (free.sum() / FPS))                    # sharp hits per second of pause. Talk alone stays under 1.7
-    kind = "silence" if out.get("under_db", 0) > 60 else "hum" if hum and lines > .8 else "music" if lines >= need else "drums" if hits >= 2 else "noise"
+    kind = "silence" if out.get("under_db", 0) > 60 else "hum" if hum and lines > .8 else "music" if lines >= need and out.get("under_db", 0) < 41 else "drums" if hits >= 2 else "noise"                 # nobody lays music 41 dB under a voice: that is what a filter left of a hum
+    if kind == "hum" and out:                         # how loud the hum itself is, without what else there is between the words
+        on = np.abs(fq - hum * np.maximum(1, np.round(fq / hum))) < 6
+        own = lambda q: 10 * np.log10(float(np.median(G[:, on] @ q[on])) + 1e-14)
+        out = dict(under_db=round(mean(V, kw) - own(kw), 1), under_db_phone=round(mean(V, kw * hp) - own(kw * hp), 1))
     return dict(out, kind=kind, lines=round(lines, 2), hits=round(hits, 1), **({"hum_hz": hum} if kind == "hum" else {}))
 
 
@@ -1676,7 +1680,7 @@ def report(R, full=False, fixes=False):
         if R.get("since"):
             out.append(progress(R["since"]))
         words = lambda q: '\n  "%s"' % q["said"] if q.get("said") else "\n  " + ", ".join('%s "%s"' % (w, x) for w, x in zip(("after", "before"), q["between"]) if x) if q.get("between") else ""
-        out += ["FIX"] + ["%d %s. %s.%s" % (i + 1, q["what"], q["do"], words(q)) for i, q in enumerate(R["fix"])] if R["fix"] else ["FIX nothing found"]
+        out += ["FIX"] + ["%d %s. %s.%s%s" % (i + 1, q["what"], q["do"], words(q), "\n  Not repaired: %s." % q["why"] if q.get("why") else "") for i, q in enumerate(R["fix"])] if R["fix"] else ["FIX nothing found"]
     if fixes:
         return "\n".join(out)
     if s.get("lufs") is not None and s.get("true_peak_db") is not None:

@@ -1,5 +1,20 @@
 # Changes
 
+## 3.3
+
+Now it repairs what it finds.
+
+- `--repair`: writes a repaired copy next to the file and checks it. Holes are cut out of picture and sound together, loudness and peaks are set, quiet lines raised, hum and steady noise taken out, a sound on one side put on both. Captions next to the film move along. The old file is never touched, and nothing is written over.
+- What it cannot repair it says, each with the reason: a cut-off word, a frozen picture, the echo of a room.
+- `--plan`: the same edits with seconds and dB, and nothing written. For an agent or an editing program that repairs on its own tracks, also as JSON.
+- `--music FILE`: give it the music of the film as a file of its own. Then the level under every sentence is measured and not estimated, and `--repair` can turn the music down under the sentences that drown, without touching the voice.
+- A folder with `--repair`: every file that needs it, also the one that is quieter than the others.
+- With `--view` the page shows the file before and after.
+- Hum counts as a fault up to 40 dB under the voice. Lower than that nobody hears it.
+- From Python: `earmark.repair()` and `earmark.plan()`.
+- Fixed: a bare `.aac` file was read with a length that ffmpeg only guesses.
+- Fixed: `earmark.view()` and `earmark.close()` could not be reached from the installed package, only from the script.
+
 ## 3.2
 
 Now you can see what it hears.

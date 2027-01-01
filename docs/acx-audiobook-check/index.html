@@ -88,6 +88,17 @@ NOT JUDGED words and pronunciation, how natural the voice is</code></pre></div>
 <p>For the level, ffmpeg does it in one line. 0.668 is -3.5 dB:</p>
 <div class="code has-copy"><pre><code>ffmpeg -i chapter-01.wav -af "volume=6dB,alimiter=limit=0.668:level=disabled" chapter-01-louder.wav</code></pre></div>
 <p>Then run the check again. <code>--fixes</code> prints only what is still wrong.</p>
+<p>Or let earmark do the three steps in that order. It writes a new file and checks it:</p>
+<div class="code has-copy"><pre><code>earmark chapter-01.wav --for audiobook --repair</code></pre></div>
+<div class="sheet read"><pre><code>REPAIRED chapter-01-repaired.wav
+The old file is as it was. Done:
+- Cut 5.1 s, 0:35.8 to 0:40.9: nothing to hear any more
+- Noise behind the voice down, 15 dB at most
+- Loudness to -20.5 dB RMS. Peaks at most -3.5 dBTP
+EARMARK chapter-01-repaired.wav  0:35.8  only talking, no music. Checked as audiobook
+SINCE chapter-01.wav  3 of 3 repaired, nothing new. 0:40.9 became 0:35.8, -25.7 LUFS became -20.4
+FIX nothing found</code></pre></div>
+<p>It takes a steady noise down by up to 20 dB. A room louder than that stays too loud, and the reading says so: then only a quieter room helps. Listen to the result before you upload it. People at ACX listen too, and narrators report books that came back because the noise reduction could be heard. No number shows that.</p>
 </div>
 </section>
 
@@ -115,7 +126,7 @@ NOT JUDGED words and pronunciation, how natural the voice is</code></pre></div>
 
 <footer>
 <div>
-<p>earmark 3.2 by <a href="https://ecodrix.com">ECODrIx</a>. Free under the MIT licence.</p>
+<p>earmark 3.3 by <a href="https://ecodrix.com">ECODrIx</a>. Free under the MIT licence.</p>
 <p><a href="https://github.com/ecodrix/earmark">Code</a></p>
 <p><a href="https://github.com/ecodrix/earmark/releases">Releases</a></p>
 <p><a href="https://github.com/ecodrix/earmark/issues">Tell us what it got wrong</a></p>

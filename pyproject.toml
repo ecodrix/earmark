@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "earmark"
 dynamic = ["version"]
-description = "Check any audio or video file: loudness (LUFS), dead air, music over voice, hum, black frames, cuts on the beat. Says what to repair and at which second, offline"
+description = "Check any audio or video file: loudness (LUFS), dead air, music over voice, hum, black frames, cuts on the beat. Says what to repair and at which second, and repairs much of it. Offline"
 readme = "README.md"
 requires-python = ">=3.8"
 dependencies = ["numpy>=1.24"]

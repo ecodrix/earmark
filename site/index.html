@@ -1,5 +1,5 @@
 title: Check audio and video files for faults, offline | earmark
-description: Free, open-source checker for audio and video files. Finds dead air, music over the voice, wrong loudness, hum and black frames, and names the second. Offline.
+description: Free, open-source checker for audio and video. Finds dead air, music over the voice, wrong loudness, hum and black frames, names the second and repairs them.
 heading: Know what is wrong in your audio or video, and at which second
 short: Start
 about: What earmark does
@@ -11,7 +11,7 @@ order: 0
 <div class="hero">
 <div>
 <h1>Know what is wrong in your audio or video, and at which second</h1>
-<p class="lead">earmark is a free, open-source checker for sound and video files. It reads a file in seconds on your own computer and lists what to repair: silence, music over the voice, loudness, hum, black frames, cuts beside the beat. For Claude Code, Codex, Cursor, scripts and your terminal.</p>
+<p class="lead">earmark is a free, open-source checker for sound and video files. It reads a file in seconds on your own computer and lists what to repair: silence, music over the voice, loudness, hum, black frames, cuts beside the beat. Much of it, it repairs for you. For Claude Code, Codex, Cursor, scripts and your terminal.</p>
 <p class="do"><a class="button" href="#install">Install it</a> <a href="{{repo}}">See the code on GitHub</a></p>
 </div>
 <div>
@@ -71,6 +71,29 @@ earmark clip.mp3 --for short
 {{end}}
 {{reading clip}}
 <p>It reads the music too: tempo, key, chords, where the drop is, whether a loop joins. And it names the few seconds a person should still listen to, because numbers do not tell whether something is good.</p>
+</div>
+</section>
+
+<section id="repair">
+<h2>Let it repair the file</h2>
+<div class="run">
+<p>Add <code>--repair</code>. earmark writes a repaired copy next to your file, moves the captions along and checks what it made. Your file stays as it is.</p>
+{{code sh}}
+earmark tea-ad.mp4 --repair --music music.wav
+{{end}}
+{{reading repair 10}}
+<div class="rows"><table class="stack">
+<thead><tr><th>It repairs</th><th>How</th></tr></thead>
+<tbody>
+<tr><th scope="row">Silence, a late start, black in a hole</th><td>Cut out of picture and sound together, so they stay in sync</td></tr>
+<tr><th scope="row">Loudness and peaks</th><td>Gain and a limiter, measured again at the end</td></tr>
+<tr><th scope="row">A quiet line, a quiet guest</th><td>Each line goes to the level of the others</td></tr>
+<tr><th scope="row">Mains hum</th><td>Learned in the pauses and subtracted. No filter cuts into the voice</td></tr>
+<tr><th scope="row">Steady noise</th><td>Taken down by up to 12 dB</td></tr>
+<tr><th scope="row">Music over the voice</th><td>With the music as a file of its own: only the music goes down, only under that sentence</td></tr>
+</tbody>
+</table></div>
+<p>What a finished file does not let it repair, it names with the reason: a word that is cut off, a picture that froze, the echo of a room. With <code>--plan</code> it only says what it would do, for an agent or an editor that works on its own tracks. <a href="{{repo}}/blob/main/skills/earmark/references/repair.md">What it does, and how well</a></p>
 </div>
 </section>
 
@@ -157,6 +180,8 @@ earmark selftest
 <tr><th scope="row">A 42-minute podcast</th><td>26 s</td></tr>
 <tr><th scope="row">An hour of 1080p video</th><td>66 s</td></tr>
 <tr><th scope="row">The same file again</th><td>0.1 s</td></tr>
+<tr><th scope="row">Check, repair and check again: a 31-second reel in 1080p with a cut</th><td>8 s</td></tr>
+<tr><th scope="row">The same for the 42-minute podcast</th><td>78 s</td></tr>
 </tbody>
 </table></div>
 <p>Every reading was measured against files with a known answer: 176 songs, voices in Telugu, Hindi and English, hundreds of mixes. The results are public, the weak ones too. <a href="{{repo}}/blob/main/skills/earmark/references/music.md#6-how-good-it-is">Test scores</a></p>
@@ -174,7 +199,7 @@ earmark selftest
 <h2>Questions</h2>
 <div class="run">
 <details><summary>Is anything uploaded?</summary><p>No. It runs on your computer with ffmpeg and two small models that come with it. No account, no key, no network.</p></details>
-<details><summary>Can it repair the file for me?</summary><p>It says what to do and how much. Your agent, your editor or a line of ffmpeg does it. That way nothing changes that you did not ask for.</p></details>
+<details><summary>Can it repair the file for me?</summary><p>Yes, with <code>--repair</code>: silence and black holes, loudness, quiet lines, hum and steady noise. It writes a new file and never touches yours. What it cannot repair, such as a word that is cut off, it names with the reason. With <code>--plan</code> it only says what it would do.</p></details>
 <details><summary>Does it check what is said?</summary><p>No. Words and pronunciation need speech-to-text. earmark tells how loud, how clear and how even the voice is.</p></details>
 <details><summary>Can it tell whether the music is good?</summary><p>No, and it says so. It gives you up to four places to listen to, usually less than a minute in all.</p></details>
 <details><summary>What may I do with it?</summary><p>Everything the MIT licence allows: use it at work, change it, put it into a product you sell. One of the two models, the one that guesses instruments, learned from music collections with terms of their own. For a product you can leave it out.</p></details>

@@ -1,0 +1,10 @@
+REPAIRED episode-12-repaired.mp3
+The old file is as it was. Done:
+- Cut 4.2 s, 0:34.6 to 0:38.8: dead air
+- Voice 7 to 9 dB up in 5 places: the quieter voice. At 0:12.5, 0:21.8, 0:29.4, 0:42.3, 0:49.4
+- Loudness to -16 LUFS. Peaks at most -1.5 dBTP
+EARMARK episode-12-repaired.mp3  0:56.6  voice, with music in places. Checked as podcast
+SINCE episode-12.mp3  8 of 8 repaired, nothing new. 1:00.8 became 0:56.6, -20.7 LUFS became -16.5
+FIX nothing found
+SOUND -16.5 LUFS (wants -16), peak -1.9 dBTP, narrow
+VOICE talks 65% of the time, longest pause 0.8 s at 0:34.2, 12 dB over the music. Between the words, away from the music: silence

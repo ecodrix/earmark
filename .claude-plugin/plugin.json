@@ -1,8 +1,8 @@
 {
   "name": "earmark",
   "displayName": "Earmark",
-  "version": "3.2",
-  "description": "Ears and eyes for audio and video: says what to repair and at which second. Loudness (LUFS), dead air, music over voice, hum, black frames, cuts on the beat, and the music told as a story. Adapts to the purpose of the file. Runs on your machine, nothing uploaded.",
+  "version": "3.3",
+  "description": "Ears and eyes for audio and video: says what to repair and at which second, and repairs much of it. Loudness (LUFS), dead air, music over voice, hum, black frames, cuts on the beat, and the music told as a story. Adapts to the purpose of the file. Runs on your machine, nothing uploaded.",
   "author": {
     "name": "ECODrIx",
     "url": "https://ecodrix.com"

@@ -219,7 +219,9 @@ def judge(R, own=None):
         add("music_loud", "MUSIC CROWDS THE VOICE, %.0f dB apart%s" % (gap, ", most at " + clock(near) if near is not None and (R.get("long") or R.get("plays")) else ""), "Take the music down about %d dB%s. 15 to 20 apart is comfortable" % (round(15 - gap), " there" if R.get("plays") else ""), near, gain_db=-round(15 - gap))
     lv = sorted(q for _, q in (v or {}).get("levels") or [])
     soft = [t for t, q in v["levels"] if N["line"] is not None and len(lv) >= 4 and q <= lv[len(lv) // 2] - N["line"]] if lv else []               # there the voice is at fault, and lines() says so
-    k = [q for q in (v or {}).get("crowded", []) if q[0] not in soft]
+    known = (v or {}).get("over") or []               # measured with the music file itself. What could not be told there stays an estimate
+    k = sorted([q for q in known if least is not None and q[2] < least - 1] + [q for q in (v or {}).get("crowded", []) if not any(abs(q[0] - p[0]) < .1 for p in known)])
+    k = [q for q in k if q[0] not in soft]
     if k and least is not None and not (gap is not None and gap < least):                        # fine on the whole, but a sentence or two drown
         close = max(0, min(g for *_, g in k))
         add("music_loud", "MUSIC CROWDS THE VOICE at %s, about %d dB apart there" % (", ".join(clock(a) for a, _, _ in k[:6]) + (" ..." if len(k) > 6 else ""), close),
@@ -236,7 +238,7 @@ def judge(R, own=None):
     back = room or under                              # where no music plays, what is behind the voice
     some = back.get("where") and sum(b - a for a, b in back["where"]) < .9 * dur and back["where"] or []                       # a long file is read in pieces, and only some may have it
     here = " between %s and %s" % (clock(some[0][0]), clock(some[-1][1])) if some else ""
-    if back.get("kind") == "hum" and N["noise"] is not None:
+    if back.get("kind") == "hum" and N["noise"] is not None and back.get("under_db", 0) < 40:    # below that nobody hears it
         add("hum", "HUM%s, %d Hz mains%s" % (here, back["hum_hz"], ", %.0f dB under the voice" % back["under_db"] if "under_db" in back else ""), "Record away from the charger, or notch it out", some[0][0] if some else None, hz=back["hum_hz"])
     elif back.get("kind") == "noise" and N["noise"] is not None and back.get("under_db", 99) < N["noise"]:
         add("noise", "NOISE BEHIND THE VOICE%s, only %.0f dB under it" % (here, back["under_db"]), "Clean the take before anything else goes on top", some[0][0] if some else None)

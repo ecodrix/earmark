@@ -1,6 +1,6 @@
 """Does earmark say the right thing about files with a known answer? Run: python -m unittest discover tests
 
-Needs numpy and ffmpeg. Every sound is made from formulas in sounds.py. Takes about a minute."""
+Needs numpy and ffmpeg. Every sound is made from formulas in sounds.py. Takes about three minutes."""
 import base64
 import json
 import os
@@ -9,6 +9,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import types
 import unittest
 
 import numpy as np
@@ -341,6 +342,281 @@ class Context(unittest.TestCase):
         self.assertTrue("<b>" not in text.split("</head>")[0], "the name of a file is written into the page as HTML")
 
 
+class Repair(unittest.TestCase):
+    """A repaired copy: what was wrong is gone, the rest is as it was, and picture, sound and captions are still together."""
+
+    def sound(self, path):
+        m = earmark.part("listen")
+        m.FFMPEG = earmark.ffmpeg()
+        return m.decode(path, S.SR, 2)
+
+    def go(self, name, x, right=None, music=None, **own):
+        f = S.write(at(name), x, right)
+        R = earmark.review(f, own, music=music)
+        return R, earmark.repair(f, R, music=music)
+
+    def test_holes_go_and_everything_stays_together(self):
+        said, click = S.voice(14, seed=3), .8 * np.sin(2 * np.pi * 3000 * np.arange(int(.02 * S.SR)) / S.SR)
+        x = np.r_[S.still(1.4), said[:int(5.2 * S.SR)], S.still(2.6), said[int(5.2 * S.SR):]]
+        for t in (4, 12, 14):                         # a click on every cut of the picture
+            x[int(t * S.SR):int(t * S.SR) + len(click)] = click
+        f = S.film(earmark.tool("ffmpeg"), at("holes.mp4"), S.write(at("holes.wav"), x), [4, 12, 14], 18, black=(6.8, 8.6))
+        with open(at("holes.srt"), "w", encoding="utf-8") as fh:
+            fh.write("1\n00:00:02,000 --> 00:00:04,000\none\n\n2\n00:00:07,000 --> 00:00:08,500\nin the hole\n\n3\n00:00:12,000 --> 00:00:14,000\ntwo\n")
+        with open(f, "rb") as fh:
+            before = fh.read()
+        R = earmark.review(f, {"for": "short"})
+        self.assertTrue({"dead_air", "late_start", "black"} <= set(ids(R)), ids(R))
+        q = earmark.repair(f, R)
+        N = q["now"]
+        self.assertEqual(q["file"], at("holes-repaired.mp4"))
+        self.assertFalse({"dead_air", "late_start", "black", "loudness", "peak"} & set(ids(N)), ids(N))
+        self.assertEqual(N["since"]["new"], [])
+        gone = [[e["from"], e["to"]] for e in q["done"] if e["do"] == "cut"]
+        new = lambda t: earmark.part("repair").moved(t, gone)
+        self.assertAlmostEqual(N["dur"], new(R["dur"]), delta=.06)
+        for old, now in zip((4, 12, 14), N["picture"]["at"]):
+            self.assertAlmostEqual(now, new(old), delta=.05)
+            i, k = int((new(old) - .2) * S.SR), np.arange(len(click)) / S.SR
+            y = np.abs(np.convolve(self.sound(q["file"])[i:i + int(.5 * S.SR), 0], np.exp(2j * np.pi * 3000 * k), "valid"))
+            self.assertAlmostEqual((i + int(np.argmax(y))) / S.SR, new(old), delta=.015)
+        with open(at("holes-repaired.srt"), encoding="utf-8") as fh:
+            cues = earmark.cues_of(fh.read())
+        self.assertEqual([c[2] for c in cues], ["one", "two"])
+        self.assertAlmostEqual(cues[1][0], new(12), delta=.002)
+        with open(f, "rb") as fh:
+            self.assertEqual(fh.read(), before, "the old file was touched")
+        self.assertIn("a cut is here now", json.dumps(N["your_ear"]))
+
+    def test_a_clean_file_is_left_alone(self):
+        x = S.gain(S.voice(14), 4)
+        f = S.write(at("clean.wav"), x)
+        R = earmark.review(f, {"for": "take"})
+        self.assertEqual(ids(R), [])
+        q = earmark.repair(f, R)
+        self.assertEqual((q["file"], q["done"], q["left"]), (None, [], []))
+        self.assertFalse(os.path.exists(at("clean-repaired.wav")))
+
+    def test_two_levels_and_the_loudness(self):
+        v = S.voice(40, pause=.5)
+        R, q = self.go("levels.wav", v * 10 ** (-7 * (np.arange(len(v)) > 20 * S.SR) / 20), **{"for": "podcast", "end": None})
+        self.assertEqual(ids(R), ["two_levels", "loudness"])
+        self.assertEqual(ids(q["now"]), [])
+        self.assertAlmostEqual(q["now"]["sound"]["lufs"], -16, delta=.5)
+        self.assertLess(q["now"]["sound"]["true_peak_db"], -1)
+        raised = [e for e in q["done"] if e["do"] == "gain"]
+        self.assertTrue(raised and all(e["from"] > 19 and 5 < e["db"] < 9 for e in raised), raised)
+
+    def test_a_cut_in_the_music_stays_in_step(self):
+        """Voice and music stop for 2.4 s. What goes is a whole number of beats, so the beat runs on as if nothing had been there."""
+        x = S.gain(S.tune(24, 100), -16) + S.voice(24, seed=5)
+        x[int(9.6 * S.SR):int(12 * S.SR)] = 0
+        R, q = self.go("step.wav", x, **{"for": "short", "loudness": None, "end": None})
+        self.assertIn("dead_air", ids(R))
+        gone = sum(e["to"] - e["from"] for e in q["done"] if e["do"] == "cut")
+        self.assertAlmostEqual(gone / .6, round(gone / .6), delta=.02)                              # a beat lasts 0.6 s
+        y, n = self.sound(q["file"])[:, 0], int(1.2 * S.SR)
+        y = np.fft.irfft(np.fft.rfft(y) * (np.fft.rfftfreq(len(y), 1 / S.SR) < 90), len(y))        # under the voice: the kick, on every second beat
+
+        def kick(first):
+            """In which eighth of two beats the kick falls, counted from this sample."""
+            two = np.abs(y[first:first + 7 * n].reshape(7, n)).mean(0)
+            return int(np.argmax([two[i * n // 8:i * n // 8 + n // 16].mean() for i in range(8)]))
+        self.assertEqual(kick(0), 0)
+        self.assertIn(kick(int(round((12 - gone) * S.SR))), (0, 4))                                # where the music comes back: on a beat, not between two
+        self.assertNotIn("dead_air", ids(q["now"]))
+        self.assertTrue(q["now"]["pulse"]["steady"])
+        self.assertAlmostEqual(q["now"]["pulse"]["bpm"], 100, delta=.5)
+
+    def test_a_knock_is_pressed_and_many_peaks_keep_the_file_quiet(self):
+        v = S.gain(S.voice(16), -18)
+        knock = v.copy()
+        knock[int(8.05 * S.SR):int(8.05 * S.SR) + 40] = .95                                        # once, on the microphone
+        R, q = self.go("knock.wav", knock, **{"for": "podcast", "end": None, "line": None})
+        self.assertEqual(ids(R), ["peak", "loudness"])
+        self.assertEqual(ids(q["now"]), [])
+        self.assertAlmostEqual(q["now"]["sound"]["lufs"], -16, delta=.6)
+        ticks = v.copy()
+        for t in np.arange(.3, 15.5, .5):                                                          # all the way, as from a metronome
+            ticks[int(t * S.SR):int(t * S.SR) + 40] = .95
+        R, q = self.go("ticks.wav", ticks, **{"for": "podcast", "end": None, "line": None})
+        level = next(e for e in q["done"] if e["do"] == "level")
+        self.assertGreater(level["short_db"], 3)
+        self.assertIn("the peaks stand too high", level["say"])
+        self.assertIn("its peaks stand so far over the rest", next(x["why"] for x in q["left"] if x["id"] == "loudness"))
+        self.assertLess(q["now"]["sound"]["true_peak_db"], -1)
+        y, between = self.sound(q["file"])[:, 0], slice(int(4.4 * S.SR), int(4.75 * S.SR))         # the voice came up as far as the ticks allow
+        self.assertAlmostEqual(20 * np.log10(np.abs(y[between]).mean() / np.abs(ticks[between]).mean()), 7, delta=1.5)
+
+    def test_hum_and_noise(self):
+        v, tall = S.voice(20), lambda y: np.abs(np.fft.rfft(np.lib.stride_tricks.sliding_window_view(y, 1024)[::512] * np.hanning(1024), axis=1))
+        for name, more, kind, least in (("rep-hum.wav", S.hum(20, -46, 49.9), "hum", .002), ("rep-noise.wav", S.noise(20, -40), "noise", .01)):
+            R, q = self.go(name, v + more, **{"for": "take", "end": None})
+            self.assertEqual(ids(R), [kind])
+            self.assertEqual(ids(q["now"]), [], name)
+            y = self.sound(q["file"])[:len(v), 0]
+            V, Y, calm = tall(v[:len(y)]), tall(y), np.abs(np.lib.stride_tricks.sliding_window_view(v[:len(y)], 1024)[::512]).max(1) < 1e-4
+            self.assertLess((Y[calm] ** 2).sum(), .15 * (tall((v + more)[:len(y)])[calm] ** 2).sum(), "between the words " + name)
+            self.assertLess(((Y - V)[~calm] ** 2).sum(), least * (V[~calm] ** 2).sum(), "the voice is not what it was " + name)
+
+    def test_the_echo_of_a_room_is_left_to_a_person(self):
+        v, r = S.voice(20), np.random.default_rng(4)
+        tail = r.standard_normal(int(.5 * S.SR)) * 10 ** (-3 * np.arange(int(.5 * S.SR)) / (.5 * S.SR))
+        x = v + S.level(np.convolve(v, tail)[:len(v)], -30)
+        m = dict(E=types.SimpleNamespace(**vars(earmark)), f=S.write(at("echo.wav"), x), sr=24000)
+        earmark.part("listen").FFMPEG = earmark.ffmpeg()
+        R = earmark.review(m["f"], {"for": "take"})
+        R["fix"], R["voice"]["under"] = [dict(id="noise", at=None, what="NOISE", do="")], dict(kind="noise", under_db=14)
+        plan = earmark.plan(m["f"], R)
+        self.assertEqual([q["id"] for q in plan["left"]], ["noise"])
+        self.assertIn("echo of a room", plan["left"][0]["why"])
+
+    def test_sides(self):
+        v = S.voice(10)
+        R, q = self.go("rep-left.wav", v, v * 0, **{"for": "take"})
+        self.assertIn("one_side", ids(R))
+        y = self.sound(q["file"])
+        self.assertLess(np.abs(y[:, 0] - y[:, 1]).max(), .001)
+        self.assertNotIn("one_side", ids(q["now"]))
+        R, q = self.go("rep-phase.wav", v, -v, **{"for": "take"})
+        self.assertIn("cancels", ids(R))
+        self.assertNotIn("cancels", ids(q["now"]))
+
+    def test_a_loop(self):
+        R, q = self.go("rep-loop.wav", S.tune(4 * 2.4 + .7), **{"for": "loop"})
+        self.assertEqual(ids(R), ["join"])
+        self.assertAlmostEqual(q["now"]["dur"], 9.6, delta=.02)
+        self.assertEqual(ids(q["now"]), [])
+
+    def test_the_music_as_a_file_of_its_own(self):
+        """One sentence drowns. The music file is louder than in the film, starts somewhere else and has less bass there."""
+        talk, song = S.voice(40, pause=.6), S.tune(60)
+        bed = S.gain(song[int(7.3 * S.SR):][:len(talk)], -14)
+        bed = bed - .4 * np.convolve(bed, np.ones(60) / 60, "same")
+        a, b = earmark.review(S.write(at("rep-even.wav"), talk + bed), {"for": "short", "loudness": None})["voice"]["phrases"][3]
+        t = np.arange(len(bed)) / S.SR
+        up = bed * 10 ** (14 * np.clip(np.minimum(t - a + .3, b + .3 - t) / .2, 0, 1) / 20)
+        f, music = S.write(at("rep-swell.wav"), talk + up), S.write(at("rep-song.wav"), S.gain(song, 6))
+        own = {"for": "short", "loudness": None, "line": None}
+        R = earmark.review(f, own, music=music)
+        over = {q[0]: q[2] for q in R["voice"]["over"]}
+        self.assertGreater(len(over), 12)
+        high = lambda z: np.fft.irfft(np.fft.rfft(z) * (np.fft.rfftfreq(len(z), 1 / S.SR) > 120), len(z))                 # without the lowest notes, as it is measured
+        for p, q, db in R["voice"]["over"]:           # as it is: both are known here
+            v, m = high(talk[int(p * S.SR):int(q * S.SR)]), high(up[int(p * S.SR):int(q * S.SR)])
+            v = np.array([(z ** 2).mean() for z in np.array_split(v, max(1, len(v) // 441))])
+            self.assertAlmostEqual(db, 10 * np.log10(v[v > v.max() * .01].mean() / (m ** 2).mean()), delta=3, msg=(p, q))
+        fault = [q for q in R["fix"] if q["id"] == "music_loud"]
+        self.assertEqual(len(fault), 1, over)
+        self.assertEqual(len(fault[0]["spots"]), 1, over)
+        self.assertTrue(fault[0]["spots"][0][0] < a + .1 and fault[0]["spots"][0][1] > b - .2, (fault, a, b))
+        self.assertGreater(np.median(list(over.values())) - min(over.values()), 9)
+        q = earmark.repair(f, R, music=music)
+        self.assertEqual(ids(q["now"]), [])
+        y, i, j = self.sound(q["file"])[:, 0], int(a * S.SR), int(b * S.SR)
+        low = lambda z: np.fft.irfft(np.fft.rfft(z) * (np.abs(np.fft.rfftfreq(len(z), 1 / S.SR) - 310) < 190), len(z))[i:j]                       # where both are strong
+        voice, left = np.linalg.lstsq(np.stack([low(talk), low(up)], 1), low(y[:len(talk)]), rcond=None)[0]
+        self.assertAlmostEqual(20 * np.log10(voice), 0, delta=.5)                                  # the voice is as loud as it was
+        self.assertAlmostEqual(20 * np.log10(abs(left)), q["done"][0]["db"], delta=2)
+        i = int((q["done"][0]["from"] - .5) * S.SR)
+        self.assertLess(np.abs(y[:i] - (talk + up)[:i]).max(), .002, "something changed where nothing was wrong")
+
+    def test_another_song_is_refused(self):
+        f = S.write(at("rep-over.wav"), S.voice(20) + S.gain(S.tune(20), -16))
+        with self.assertRaises(earmark.Stop) as e:
+            earmark.review(f, {"for": "short"}, music=S.write(at("rep-other.wav"), S.tune(30, 127, minor=False, seed=9)))
+        self.assertIn("is not the music in this film", str(e.exception))
+
+    def test_nothing_is_written_over(self):
+        x = S.put((3, S.voice(8)), (14, S.voice(8, seed=2)), (26, S.still(1)))
+        f = S.write(at("keep.wav"), x)
+        with open(at("keep-repaired.wav"), "w") as fh:
+            fh.write("mine")
+        first = cli(f, "--repair", "--fixes")
+        self.assertEqual(first.returncode, 0, first.stderr)
+        self.assertIn("REPAIRED " + at("keep-repaired-2.wav"), first.stdout)
+        with open(at("keep-repaired.wav")) as fh:
+            self.assertEqual(fh.read(), "mine")
+        r = cli(f, "--repair=" + at("keep-repaired.wav"))
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("is there already", r.stderr)
+        for _ in (1, 2):                              # its own earlier copy is replaced
+            self.assertEqual(cli(f, "--repair=" + at("keep-own.wav")).returncode, 0)
+        r = cli(f, "--repair=" + at("keep.txt"))
+        self.assertIn("can be written as .mp3", r.stderr)
+
+    def test_what_it_leaves_has_a_reason(self):
+        f = S.film(earmark.tool("ffmpeg"), at("rep-still.mp4"), S.write(at("rep-still.wav"), S.gain(S.voice(16), 3)), [3], 16, still_from=8)
+        own = {"for": "short", "still": 3, "loudness": None, "start": None, "end": None, "ignore": ["cut_off"]}
+        r = cli(f, "--config", json.dumps(own), "--repair")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("REPAIRED nothing, no file is written", r.stdout)
+        self.assertIn("1 PICTURE STANDS STILL", r.stdout)
+        self.assertIn("  Not repaired: it needs another picture or movement.", r.stdout)
+        self.assertFalse(os.path.exists(at("rep-still-repaired.mp4")))
+
+    def test_a_plan_for_an_editing_program(self):
+        x = S.put((3, S.voice(8)), (14, S.voice(8, seed=2)), (26, S.still(1)))
+        f = S.write(at("plan.wav"), x)
+        r = cli(f, "--plan", "--json", "--for", "podcast")
+        plan = json.loads(r.stdout)["plan"]
+        cuts = [e for e in plan["edits"] if e["do"] == "cut"]
+        self.assertEqual(sorted(q for e in cuts for q in e["for"]), ["dead_air", "late_start"])
+        self.assertTrue(all(0 <= e["from"] < e["to"] <= 27 and e["say"] for e in cuts))
+        self.assertEqual([p for p in os.listdir(WORK) if p.startswith("plan-repaired")], [])
+        self.assertIn("nothing is written", cli(f, "--plan").stdout)
+
+    def test_a_folder(self):
+        d = at("rep-folder")
+        os.makedirs(d)
+        for i in range(3):
+            S.write(os.path.join(d, "part%d.wav" % i), S.gain(S.voice(10, seed=20 + i), -9 * (i == 1)))
+        S.write(os.path.join(d, "part3.wav"), S.put((3, S.voice(8)), (14, S.voice(8, seed=2)), (26, S.still(1))))
+        r = cli(d, "--repair", "--for", "take", "--json", "--strict")
+        rows = {q["file"]: q for q in map(json.loads, r.stdout.splitlines())}
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertEqual(sorted(p for p in os.listdir(d) if "repaired" in p), ["part1-repaired.wav", "part3-repaired.wav"])
+        self.assertEqual(rows["part1.wav"]["fix"][-1]["id"], "odd_one")
+        self.assertAlmostEqual(rows["part1.wav"]["repair"]["now"]["sound"]["lufs"], rows["part0.wav"]["sound"]["lufs"], delta=1.5)
+        self.assertFalse([k for q in rows.values() for k in list(q) + list((q.get("repair") or {}).get("now", {})) if k[0] == "_"])
+        r = cli(d, "--repair=" + at("rep-out") + "/", "--for", "take")
+        self.assertIn("4 files, 2 repaired, nothing left to do", r.stdout)                         # the repaired copies in there are not taken for new files
+        self.assertEqual(len(os.listdir(at("rep-out"))), 2)
+
+    def test_the_view_after_a_repair_holds_both(self):
+        f = S.write(at("both.wav"), S.put((3, S.voice(8)), (14, S.voice(8, seed=2)), (26, S.still(1))))
+        r = cli(f, "--repair", "--json", "--view=" + at("both.html"))
+        self.assertEqual(r.returncode, 0, r.stderr)
+        R = json.loads(r.stdout)
+        with open(at("both.html"), encoding="utf-8") as fh:
+            takes = json.loads(re.search(r'<script type="application/json" id="data">(.*?)</script>', fh.read(), re.S).group(1))["takes"]
+        self.assertEqual([t["name"] for t in takes], ["before", "now"])
+        self.assertEqual([len(t["faults"]) for t in takes], [len(R["fix"]), len(R["repair"]["now"]["fix"])])
+        self.assertLess(takes[1]["dur"], takes[0]["dur"] - 3)
+        hidden = lambda q: [k for k, v in q.items() if k[0] == "_"] + [x for v in q.values() if isinstance(v, dict) for x in hidden(v)]
+        self.assertEqual(hidden(R), [])
+
+    def test_captions_move_along(self):
+        m, cuts = earmark.part("repair"), [[2, 5]]
+        for name, old, new in (("c.srt", "7\r\n00:00:01,000 --> 00:00:03,000\r\nHi\r\n\r\n8\r\n00:00:03,000 --> 00:00:04,500\r\ngone\r\n\r\n9\r\n01:00:06,500 --> 01:00:07,000\r\nBye\r\n",
+                                "1\r\n00:00:01,000 --> 00:00:02,000\r\nHi\r\n\r\n2\r\n01:00:03,500 --> 01:00:04,000\r\nBye\r\n"),
+                               ("c.vtt", "WEBVTT\n\nNOTE hi\n\n00:06.000 --> 00:07.250 align:start\nBye\n", "WEBVTT\n\nNOTE hi\n\n00:03.000 --> 00:04.250 align:start\nBye\n")):
+            with open(at(name), "w", encoding="utf-8", newline="") as fh:
+                fh.write(old)
+            with open(m.captions(at(name), at("moved-" + name), cuts), encoding="utf-8", newline="") as fh:
+                self.assertEqual(fh.read(), new)
+
+    def test_frames_a_second_as_they_are_meant(self):
+        m = earmark.part("repair")
+        whole = m.streams
+        try:
+            for says, clock, means in ((29.87, 30, 30), (29.97, 29.97, 30000 / 1001), (20.6, 30, 30), (30, 120, 30), (25, 50, 25), (27.3, 1000, 30), (15, 15, 15), (23.98, 23.98, 24000 / 1001), (0, 0, 30)):
+                m.streams = lambda E, f: dict(clock=clock)
+                self.assertAlmostEqual(m.rate_of(None, None, {"fps": says}), means, places=3, msg=(says, clock))
+        finally:
+            m.streams = whole
+
+
 class Sums(unittest.TestCase):
     """Short cuts in the arithmetic must not change an answer."""
 
@@ -493,10 +769,10 @@ class Command(unittest.TestCase):
         os.makedirs(d)
         r = cli("bundle", d, "--no-names")
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
-        self.assertEqual(sorted(os.listdir(os.path.join(d, "earmark"))), sorted(["LICENSES.md", "__init__.py", "earmark.py", "listen.py", "needs.py", "view.html", "view.py", "voice.npz"] + [q for q in os.listdir(os.path.join(d, "earmark")) if q == "__pycache__"]))
-        r = subprocess.run([sys.executable, "-c", "import earmark, sys; r = earmark.review(sys.argv[1]); print(r['voice'] is not None, earmark.__version__)", S.write(at("app.wav"), S.voice(8))],
-                           capture_output=True, encoding="utf-8", cwd=d)
-        self.assertEqual(r.stdout.split(), ["True", earmark.VERSION], r.stderr)
+        self.assertEqual(sorted(os.listdir(os.path.join(d, "earmark"))), sorted(["LICENSES.md", "__init__.py", "earmark.py", "listen.py", "needs.py", "repair.py", "view.html", "view.py", "voice.npz"] + [q for q in os.listdir(os.path.join(d, "earmark")) if q == "__pycache__"]))
+        code = "import earmark, sys; r = earmark.review(sys.argv[1]); print(r['voice'] is not None, earmark.__version__, len(earmark.plan(sys.argv[1], r)['edits']), callable(earmark.repair) and callable(earmark.view))"
+        r = subprocess.run([sys.executable, "-c", code, S.write(at("app.wav"), S.put((3, S.voice(8))))], capture_output=True, encoding="utf-8", cwd=d)
+        self.assertEqual(r.stdout.split(), ["True", earmark.VERSION, "1", "True"], r.stderr)
         r = subprocess.run([sys.executable, "-I", os.path.join(d, "earmark", "earmark.py"), at("app.wav"), "--fixes", "--view=" + at("app.html")], capture_output=True, encoding="utf-8")
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertGreater(os.path.getsize(at("app.html")), 60000)

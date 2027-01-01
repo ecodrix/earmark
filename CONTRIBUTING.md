@@ -11,13 +11,14 @@ That is the most useful report there is. Open an issue with the form "Wrong read
 ```bash
 git clone https://github.com/ecodrix/earmark && cd earmark
 pip install numpy imageio-ffmpeg            # or an ffmpeg of your own
-python -m unittest discover tests           # about a minute
+python -m unittest discover tests           # about three minutes
 python skills/earmark/scripts/earmark.py FILE
 ```
 
-- The program is four files in `skills/earmark/scripts`: `earmark.py` runs things and reads the picture, `listen.py` is the ear, `needs.py` holds every rule about right and wrong, `view.py` shows it (`view.html` is the page of `--view`, in one piece, with its font inside). [More on how it is put together](skills/earmark/references/music.md#9-for-whoever-edits-the-code).
+- The program is five files in `skills/earmark/scripts`: `earmark.py` runs things and reads the picture, `listen.py` is the ear, `needs.py` holds every rule about right and wrong, `repair.py` repairs, `view.py` shows it (`view.html` is the page of `--view`, in one piece, with its font inside). [More on how it is put together](skills/earmark/references/music.md#9-for-whoever-edits-the-code).
 - Only numpy and ffmpeg. It has to run with Python 3.8, numpy 1.24 and ffmpeg 4.1, on Linux, Mac and Windows, without a network.
 - A new finding needs a test with a sound made from formulas (`tests/sounds.py`), and a number for how often it is wrong on good files. A false alarm costs more than a miss.
+- A new repair needs a test that the fault is gone, that nothing new is called, and that what was not wrong is as it was. It never writes over a file.
 - Apps read the JSON. Keys and fix ids may be added, none may be renamed or removed.
 
 ## The website

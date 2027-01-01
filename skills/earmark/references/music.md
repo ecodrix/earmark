@@ -53,7 +53,7 @@ In the pauses between words, notes leave lines in the spectrum and drums leave s
 - No music: no tempo, no key, no story is made up. The report is about the voice.
 - Music in places, as in a podcast with a tune at both ends: MUSIC lists where it plays, the longest stretch is read as music, and noise and hum are judged only where no music plays.
 - Music 28 dB or more under the voice on a phone speaker: "likely lost on a phone". When that is 6 dB worse than on good speakers, the bed is mostly low notes, and turning it up would muddy the voice.
-- Hum at 50 or 60 Hz, or noise less than 20 dB under the voice: a fix.
+- Hum at 50 or 60 Hz less than 40 dB under the voice, or noise less than 20 dB under it: a fix. Lower than that nobody hears the hum.
 - Music that fits on the whole but drowns a sentence or two: a fix, with the seconds. It compares each sentence of 1.5 s or more with the others: how deep the sound falls between syllables, and how loud the bass is.
 - A line 6 dB or more louder or quieter than the other lines: a fix. When the lines fall into two clear groups 6 dB or more apart, it is called two levels of voice: two people, two microphones or two takes.
 - Speech that is still going when the file stops: a fix. So is sound on one side only, and a long silence at the start or the end.
@@ -128,7 +128,7 @@ One line. Times are seconds from the start of the file, or of the `--ss` window.
 | `stretches` | Files over ten minutes: `t0`, `t1`, `bpm`, `steady`, `key`, `feels`, `energy`, `names`, `big`, `over` per stretch of music |
 | `sound` | `lufs`, `lra`, `true_peak_db`, `target`, `channels`, `silences`, `rms_db`, `floor_db` (the quietest half second), `curve` (dB RMS, one value per second) |
 | `edges`, `cut_off`, `one_side`, `cancels`, `stereo` | First and last second with sound, speech running into the end, and how left and right go together |
-| `voice` | `share`, `phrases`, `longest_pause`, `levels` [[second, dB]], `pauses` [[second, length, dB against the voice]], `under` (`kind` music, drums, hum, noise or silence, `under_db`, `under_db_phone`), `room` (the same where no music plays), `voice_minus_music_db`, `music_steps_back_db`, `weakest`, `crowded` [[from, to, dB]] when the music drowns single sentences. Null without a voice |
+| `voice` | `share`, `phrases`, `longest_pause`, `levels` [[second, dB]], `pauses` [[second, length, dB against the voice]], `under` (`kind` music, drums, hum, noise or silence, `under_db`, `under_db_phone`), `room` (the same where no music plays), `voice_minus_music_db`, `music_steps_back_db`, `weakest`, `crowded` [[from, to, dB]] when the music drowns single sentences, `over` [[from, to, dB]] for every sentence when the music was given as a file. Null without a voice |
 | `effect`, `seam` | A sound without notes or beat: `hits_at` (null for a steady one), `rings_s`, `centre_hz`. Whether the end runs into the start: `how`, `bars`, `whole_s` |
 | `pulse` | `bpm`, `steady`, `moves` [low, high], `beats` when not steady, `meter`, `first` beat, `period`, first `one`, `sure_of_one`, `also`. Null without a beat |
 | `key`, `chords` | `name`, `or`, `same_notes`, `clear`, `scale`, `modal`. `loop_bars` (null when none), `loop`, `runs` [[time, chord]] |
@@ -148,7 +148,7 @@ One line. Times are seconds from the start of the file, or of the `--ss` window.
 
 ## 9. For whoever edits the code
 
-- `earmark.py` holds the start-up, the review, the single measurements and the one pass over the picture. `listen.py` is the ear. `view.py` turns a reading into the editor page (`view.html`, which holds its own font) and the close-ups. `needs.py` holds every rule about right and wrong, and nothing else does: measuring never depends on the purpose, so another purpose costs no new measurement. A change in what is measured needs a new `VERSION`, or old readings are served from disk. `voice.npz` and `names.npz` are two small models, see `LICENSES.md`.
+- `earmark.py` holds the start-up, the review, the single measurements and the one pass over the picture. `listen.py` is the ear. `view.py` turns a reading into the editor page (`view.html`, which holds its own font) and the close-ups. `repair.py` plans a repair and writes the repaired file: it never decides what is wrong, it acts on the fixes. `needs.py` holds every rule about right and wrong, and nothing else does: measuring never depends on the purpose, so another purpose costs no new measurement. A change in what is measured needs a new `VERSION`, or old readings are served from disk. `voice.npz` and `names.npz` are two small models, see `LICENSES.md`.
 - Apps read `--json`, `check`, `ab`, `captions` and `beats`. Names, keys and fix ids may be added, none may go.
 - It must run with `python -I`, Python 3.8 and numpy 1.24, on Linux, Mac and Windows, with ffmpeg 4.1 and with ffmpeg alone, without ffprobe. The parts are loaded by path.
 - A matrix product whose rows overlap in memory, as from a sliding window, runs 20 times slower than a copy of it. `np.ascontiguousarray` first.
@@ -156,4 +156,5 @@ One line. Times are seconds from the start of the file, or of the `--ss` window.
 - A running median goes through `nth()`, a sorting network: the same answer as `np.median` over a sliding window, ten times faster. Keep the pieces small enough for the cache.
 - In `per_bar`, `shape` lanes drive parts and drops, `lanes` say what is playing. Feeding the clean drum lanes into the drop rule lost 2 of 20 drops and invented 5.
 - `sway` decides between one grid and a beat that moves. An earlier rule compared how hard the beats hit: it helped music written to scenes and broke one steady song in four under a voice. Test both kinds.
+- In `repair.py` sound and picture are cut by counting: frames for the picture, samples for the sound, both from the same list. Filters that work by time stamps drift by a frame in films with uneven frame rates. Hum is subtracted, not filtered: two narrow filters per overtone left the voice 15 dB over its own damage, subtraction 39 and more.
 - After any change run `selftest` and the tests of the repository, then a song you know, a video, and a voice take without music.

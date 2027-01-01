@@ -57,6 +57,12 @@ earmark chapter-01.wav --for audiobook
 ffmpeg -i chapter-01.wav -af "volume=6dB,alimiter=limit=0.668:level=disabled" chapter-01-louder.wav
 {{end}}
 <p>Then run the check again. <code>--fixes</code> prints only what is still wrong.</p>
+<p>Or let earmark do the three steps in that order. It writes a new file and checks it:</p>
+{{code sh}}
+earmark chapter-01.wav --for audiobook --repair
+{{end}}
+{{reading chapter-01-repaired 8}}
+<p>It takes a steady noise down by up to 20 dB. A room louder than that stays too loud, and the reading says so: then only a quieter room helps. Listen to the result before you upload it. People at ACX listen too, and narrators report books that came back because the noise reduction could be heard. No number shows that.</p>
 </div>
 </section>
 

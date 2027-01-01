@@ -74,6 +74,17 @@ YOUR EAR
 0:34.2 dead air, or a pause on purpose?
 NOT JUDGED words and pronunciation, how natural the voice is, whether the music suits the story</code></pre></div>
 <p>The guest is 9 dB quieter than the host. The average loudness hides that, and raising the whole file does not repair it. Raise the guest first, close the gap, then set the loudness.</p>
+<p>Or let earmark do the three steps. It writes a new file, leaves yours alone and checks what it made:</p>
+<div class="code has-copy"><pre><code>earmark episode-12.mp3 --for podcast --repair</code></pre></div>
+<div class="sheet read"><pre><code>REPAIRED episode-12-repaired.mp3
+The old file is as it was. Done:
+- Cut 4.2 s, 0:34.6 to 0:38.8: dead air
+- Voice 7 to 9 dB up in 5 places: the quieter voice. At 0:12.5, 0:21.8, 0:29.4, 0:42.3, 0:49.4
+- Loudness to -16 LUFS. Peaks at most -1.5 dBTP
+EARMARK episode-12-repaired.mp3  0:56.6  voice, with music in places. Checked as podcast
+SINCE episode-12.mp3  8 of 8 repaired, nothing new. 1:00.8 became 0:56.6, -20.7 LUFS became -16.5
+FIX nothing found</code></pre></div>
+<p>It names the second where it cut. Listen there once: a cut in the middle of a laugh is one only you can hear.</p>
 </div>
 </section>
 
@@ -115,7 +126,7 @@ NOT JUDGED words and pronunciation, how natural the voice is, whether the music 
 
 <footer>
 <div>
-<p>earmark 3.2 by <a href="https://ecodrix.com">ECODrIx</a>. Free under the MIT licence.</p>
+<p>earmark 3.3 by <a href="https://ecodrix.com">ECODrIx</a>. Free under the MIT licence.</p>
 <p><a href="https://github.com/ecodrix/earmark">Code</a></p>
 <p><a href="https://github.com/ecodrix/earmark/releases">Releases</a></p>
 <p><a href="https://github.com/ecodrix/earmark/issues">Tell us what it got wrong</a></p>

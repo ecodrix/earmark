@@ -2,7 +2,7 @@
 
 [![tests](https://github.com/ecodrix/earmark/actions/workflows/test.yml/badge.svg)](https://github.com/ecodrix/earmark/actions/workflows/test.yml) [![MIT licence](https://img.shields.io/badge/licence-MIT-171d4f)](LICENSE) [![release](https://img.shields.io/github/v/release/ecodrix/earmark?color=171d4f)](https://github.com/ecodrix/earmark/releases)
 
-Ears and eyes for AI agents, scripts and creators. Give earmark a sound or video file and it names what is wrong, and at which second: dead air, music over the voice, loudness (LUFS), hum, noise, black frames, cuts beside the beat. It works as a skill in Claude Code, Codex and Cursor, as a command, and inside your own app. Everything runs on your machine with ffmpeg and numpy.
+Ears and eyes for AI agents, scripts and creators. Give earmark a sound or video file and it names what is wrong, and at which second: dead air, music over the voice, loudness (LUFS), hum, noise, black frames, cuts beside the beat. Then it repairs what a finished file lets it repair, and checks its own work. It works as a skill in Claude Code, Codex and Cursor, as a command, and inside your own app. Everything runs on your machine with ffmpeg and numpy.
 
 https://github.com/user-attachments/assets/657a2244-f5e0-4d59-ba48-c9990a3f5d5e
 
@@ -73,6 +73,39 @@ FIX nothing found
 
 The sentences come from captions or a transcript next to the file, here `tea-ad.srt`. `--words FILE` takes them from elsewhere.
 
+## Let it repair the file
+
+An agent with the project at hand repairs there and renders again. When the file is all there is, earmark does it. It writes a new file next to yours, moves the captions along and checks what it made:
+
+```
+$ earmark tea-ad.mp4 --repair --music music.wav
+...
+REPAIRED tea-ad-repaired.mp4
+The old file is as it was. Done:
+- Cut 1.8 s, 0:06.1 to 0:07.9: dead air, black picture
+- Cut 1.4 s, 0:00.0 to 0:01.4: nothing to hear yet
+- Music 15 dB down, 0:04.0 to 0:05.8: it crowds the voice
+- Loudness to -14 LUFS. Peaks at most -1.5 dBTP
+CAPTIONS moved along: tea-ad-repaired.srt
+EARMARK tea-ad-repaired.mp4  0:10.1  voice over music. Checked as short
+SINCE tea-ad.mp4  4 of 4 repaired, nothing new. 0:13.3 became 0:10.1, -14.0 LUFS became -14.1
+FIX nothing found
+```
+
+| It repairs | How |
+|---|---|
+| Dead air, a late start, a silent end, black in a hole | Cut out of picture and sound together, on whole frames. They stay in sync |
+| Loudness, peaks, a file quieter than the others | Gain and a limiter, measured again after every other repair |
+| A quiet line, a quiet guest | Each line goes to the level of the others |
+| Mains hum | Learned in the pauses and subtracted. No filter cuts into the voice |
+| Steady noise | Down by up to 12 dB, for an audiobook's noise floor up to 20 |
+| Sound on one side, sides that cancel | Put right |
+| Music over the voice | With `--music FILE`, the music of the film as a file of its own: only the music goes down, only under that sentence |
+
+Your file is never touched and nothing is written over. What a finished file does not let it repair, it names with the reason: a word that is cut off, a picture that froze, the echo of a room. And where it cut, it tells you the second to listen to.
+
+`--plan` prints the same edits and writes nothing, as text or as JSON, for an agent or an editing program that repairs on its own tracks. [What it does, and how well it does it](skills/earmark/references/repair.md)
+
 ## What it finds
 
 <p>
@@ -103,7 +136,7 @@ It ends with up to four places where a person should listen, and says what it di
 |---|---|
 | `--view` | The page from the film above: player, tracks, sound waves, a flag on every fault. Press a flag to hear it. One file, works offline, easy to send |
 | `--close` | One picture for your agent: the frames before, in and after every fault, and how voice and music stand there |
-| `--since OLD_FILE` | What a repair did: what is gone, what is left, what is new. With `--view` both versions are on one page |
+| `--since OLD_FILE` | What a repair did: what is gone, what is left, what is new. With `--view` both versions are on one page, after `--repair` too |
 
 ![What --close draws: a row per fault, each with four film frames and the waves of voice and music, the bad stretch in red](docs/close.png)
 
@@ -123,6 +156,7 @@ earmark episode.mp3 --for podcast      # -16 LUFS, voices at one level, no long 
 earmark chapter-01.wav --for audiobook # the ACX rules: RMS, peak, noise floor, room tone
 earmark takes/                         # a whole folder, one line per file
 earmark reel.mp4 --fixes               # only what is wrong, for a quick second look
+earmark takes/ --repair=clean/         # a repaired copy of every file that needs one
 ```
 
 Your own rules go into an `earmark.json` in the project:
@@ -173,7 +207,7 @@ const { fix, your_ear } = JSON.parse(stdout);
 // fix[0] = { id: "missed_moment", at: 9.6, what: "PICTURE MISSES THE DROP at 0:09.6", do: "Move the music 0.22 s later ...", move_s: 0.22 }
 ```
 
-Every fix has an id and the numbers to act on, for a button or for another language. With `--view=FOLDER/` the app gets the editor page as files it can show. In a build, `--strict` ends with code 3 when something needs repair. [All of it, with Python, exit codes and what to ship](skills/earmark/references/apps.md)
+Every fix has an id and the numbers to act on, for a button or for another language. `--plan --json` turns them into edits for your own timeline: cut from here to there, this track 7 dB up. With `--view=FOLDER/` the app gets the editor page as files it can show. In a build, `--strict` ends with code 3 when something needs repair. [All of it, with Python, exit codes and what to ship](skills/earmark/references/apps.md)
 
 ## How fast, how right
 
@@ -182,7 +216,7 @@ Every fix has an id and the numbers to act on, for a button or for another langu
   <img src="docs/pictures/speed.svg" width="100%" alt="How long you wait against how long the file is. A 36-second reel in 1080p: 4 s. A 42-minute podcast: 26 s. An hour of film in 1080p: 66 s.">
 </picture></p>
 
-That is on two small cores. A line of voice-over takes less than a second, the same file again 0.1 s.
+That is on two small cores. A line of voice-over takes less than a second, the same file again 0.1 s. To check, repair and check again takes about three times as long. Where a film is cut its picture is written anew, and that takes up to half as long as the film lasts.
 
 Measured on files with a known answer: 176 songs, voices in Telugu, Hindi and English, hundreds of mixes. [Test scores, the weak ones too](skills/earmark/references/music.md#6-how-good-it-is)
 
@@ -191,6 +225,7 @@ Measured on files with a known answer: 176 songs, voices in Telugu, Hindi and En
 - Hear words or pronunciation. Use speech-to-text for that, and give earmark the transcript.
 - Say whether it is good, natural or right for the story.
 - Know what you meant. Black, silence and a held picture can be on purpose.
+- Repair what is not in the file: a word that is cut off, a picture that froze, the echo of a room.
 
 ## Work on it
 
