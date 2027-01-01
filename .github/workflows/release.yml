@@ -31,6 +31,7 @@ jobs:
         run: |
           if ! gh release view "$TAG" > /dev/null 2>&1; then
             awk -v v="## ${TAG#v}" '$0 == v {on = 1; next} /^## / {on = 0} on' CHANGELOG.md > notes.md
+            printf '\nearmark is free. To support the work: https://github.com/sponsors/dhanesh1232\n' >> notes.md
             gh release create "$TAG" --title "earmark ${TAG#v}" --notes-file notes.md
           fi
           gh release upload "$TAG" earmark.skill --clobber

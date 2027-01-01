@@ -1,0 +1,73 @@
+name: pypi
+
+# Puts a version on PyPI, so that `pipx install earmark` works without the address of this repository.
+# The package is built and checked at every version tag. It is only sent to PyPI once both of these are done:
+#   1. On pypi.org, under Publishing, a publisher is added: owner ecodrix, repository earmark, workflow pypi.yml, environment pypi.
+#   2. Here, under Settings, Secrets and variables, Actions, Variables, the variable PYPI is set to: on
+# No password and no token is kept anywhere, PyPI trusts this workflow by its name.
+# To send the version that is on main now, start this workflow by hand (Actions, pypi, Run workflow).
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency: pypi-${{ github.ref_name }}
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - name: The tag must be the version in the code
+        if: github.ref_type == 'tag'
+        env:
+          TAG: ${{ github.ref_name }}
+        run: grep -q "^VERSION = \"${TAG#v}\"" skills/earmark/scripts/earmark.py
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+      - name: Pictures and links of the README get full addresses, the page on PyPI has no files next to it
+        env:
+          AT: ${{ github.sha }}
+        run: |
+          python - <<'EOF'
+          import os
+          import re
+          picture = "https://raw.githubusercontent.com/ecodrix/earmark/" + os.environ["AT"] + "/"
+          page = "https://github.com/ecodrix/earmark/blob/" + os.environ["AT"] + "/"
+          with open("README.md", encoding="utf-8") as fh:
+              text = fh.read()
+          text = re.sub(r'((?:src|srcset)=")(?!https?:)([^"]+)', lambda m: m.group(1) + picture + m.group(2), text)
+          text = re.sub(r'(!\[[^\]]*\]\()(?!https?:)([^)]+)', lambda m: m.group(1) + picture + m.group(2), text)
+          text = re.sub(r'(?<!!)(\[[^\]]*\]\()(?!https?:|#|mailto:)([^)]+)', lambda m: m.group(1) + page + m.group(2), text)
+          text = re.sub(r'(\)\]\()(?!https?:|#|mailto:)([^)]+)', lambda m: m.group(1) + page + m.group(2), text)       # a picture that is a link
+          with open("README.md", "w", encoding="utf-8") as fh:
+              fh.write(text)
+          EOF
+      - run: python -m pip install -q build twine
+      - run: python -m build
+      - run: python -m twine check --strict dist/*
+      - uses: actions/upload-artifact@v7
+        with:
+          name: dist
+          path: dist/
+
+  publish:
+    needs: build
+    if: vars.PYPI == 'on'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: pypi
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: dist
+          path: dist/
+      - uses: pypa/gh-action-pypi-publish@release/v1
