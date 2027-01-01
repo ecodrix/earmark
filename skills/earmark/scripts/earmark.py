@@ -403,14 +403,14 @@ def video(f, dur, more="[y]nullsink", maps=(), src=None):
     the slow part, so whatever else is wanted is made in the same pass: more reads the 320-pixel picture from [y], maps says where it goes.
     Black means black: one word of white text on a dark design (0.05% of the picture) is enough not to be."""
     fc = (f"[0:v]scale=320:-2,split=3[x][z][y];[z]fps=6,scale=48:48,format=gray[move];[x]blackdetect=d=0.2:pix_th=0.10:pic_th=0.9995,"
-          f"select='gt(scene,{SOFT})',metadata=print[cuts];{more}")
+          f"select='gt(scene,{SOFT})+eq(n,0)',metadata=print[cuts];{more}")               # the first frame always passes: since version 7 ffmpeg fails when nothing does
     rc, out, err = run(["ffmpeg", "-hide_banner", "-nostats", *(src or ["-i", f]), "-filter_complex", fc, "-map", "[cuts]", "-f", "null", "-", "-map", "[move]", "-f", "rawvideo", "pipe:1", *maps])
     if rc and maps:                                   # the extra could not be made (no font, say): the cuts still matter
         raise RuntimeError(err.strip()[-200:])
     seen = []                                         # (seconds, scene score) of every frame that changed enough
     for m in re.finditer(r"pts_time:\s*([\d.]+)(.*?)(?=pts_time:|\Z)", err, re.S):
         sc = re.search(r"lavfi\.scene_score=([\d.]+)", m.group(2))
-        if sc:
+        if sc and float(sc.group(1)) > SOFT:
             seen.append((float(m.group(1)), float(sc.group(1))))
     cuts = [round(t, 2) for t, sc in seen if sc > HARD]
     soft, group = [], []                              # a dissolve is many frames in a row: one change, at its peak
