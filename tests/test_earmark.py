@@ -821,7 +821,7 @@ class Serve(unittest.TestCase):
         self.assertEqual((out[0]["result"]["protocolVersion"], out[0]["result"]["serverInfo"]["name"], out[0]["result"]["serverInfo"]["version"]), ("2025-06-18", "earmark", earmark.VERSION))
         self.assertIn("tools", out[0]["result"]["capabilities"])
         names = [t["name"] for t in out[1]["result"]["tools"]]
-        self.assertTrue({"listen", "plan_repair", "repair", "mix", "shots", "view"} <= set(names), names)
+        self.assertTrue({"listen", "plan_repair", "repair", "mix", "shots", "check_script", "write_captions", "check_captions", "view"} <= set(names), names)
         for t in out[1]["result"]["tools"]:
             self.assertRegex(t["name"], r"^[A-Za-z0-9_.-]{1,64}$")
             self.assertEqual(t["inputSchema"]["type"], "object")
@@ -863,6 +863,115 @@ class Serve(unittest.TestCase):
         self.assertEqual([q["error"]["code"] for q in (out[2], out[3], out[4], out[5])], [-32602, -32601, -32700, -32600])
         self.assertTrue(out[6]["result"]["isError"] and "6 to 40" in out[6]["result"]["content"][0]["text"])
         self.assertEqual(out[7]["result"], {})                                          # and it goes on after every one of them
+
+
+class Words(unittest.TestCase):
+    """A script against what was heard, words laid onto a voice, and captions moved onto it."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.voice = S.write(at("wd-voice.wav"), S.voice(30, pause=.7), channels=1)
+        cls.talk = earmark.review(cls.voice, {"for": "take"})["voice"]["phrases"]
+        cls.m, cls.E = earmark.part("words"), types.SimpleNamespace(**vars(earmark))
+
+    def parts(self, script, heard):
+        rows = [[i * .4, i * .4 + .3, w] for i, w in enumerate(self.m.words_of(heard))]
+        q = self.m.compare(self.E, script, rows)
+        return [(x["id"], x["script"], x["heard"]) for x in q["fix"]], q
+
+    def test_the_same_words_in_other_letters(self):
+        for a, b in (("Ee reel lo manam oka chinna tip chuddam. Mee clinic lo missed calls enni?", "\u0c08 \u0c30\u0c40\u0c32\u0c4d \u0c32\u0c4b \u0c2e\u0c28\u0c02 \u0c12\u0c15 \u0c1a\u0c3f\u0c28\u0c4d\u0c28 \u0c1f\u0c3f\u0c2a\u0c4d \u0c1a\u0c42\u0c26\u0c4d\u0c26\u0c3e\u0c02. \u0c2e\u0c40 \u0c15\u0c4d\u0c32\u0c3f\u0c28\u0c3f\u0c15\u0c4d \u0c32\u0c4b \u0c2e\u0c3f\u0c38\u0c4d\u0c21\u0c4d \u0c15\u0c3e\u0c32\u0c4d\u0c38\u0c4d \u0c0e\u0c28\u0c4d\u0c28\u0c3f?"),
+                     ("Aaj hum ek asaan tareeka dekhenge, har dukaan ke liye.", "\u0906\u091c \u0939\u092e \u090f\u0915 \u0906\u0938\u093e\u0928 \u0924\u0930\u0940\u0915\u093e \u0926\u0947\u0916\u0947\u0902\u0917\u0947, \u0939\u0930 \u0926\u0941\u0915\u093e\u0928 \u0915\u0947 \u0932\u093f\u090f\u0964"),
+                     ("We open at NINE, every day!", "we open at nine every day")):
+            fix, q = self.parts(a, b)
+            self.assertEqual((fix, q["share"]), ([], 1.0), (a, b))
+
+    def test_missing_added_and_other_words(self):
+        fix, q = self.parts("We open at nine. We close at six. Come by.", "We open at nine. Come by.")
+        self.assertEqual(fix, [("word_missing", "We close at six", "")])
+        self.assertAlmostEqual(q["fix"][0]["at"], 1.5, delta=.3)
+        self.assertEqual(self.parts("Call us today and get a free demo.", "Call us today and get a really free demo")[0], [("word_added", "", "really")])
+        self.assertEqual(self.parts("He sat in the car.", "He sat on the car")[0], [("word_other", "in", "on")])
+        self.assertEqual(self.parts("Bring your own lunch tomorrow.", "Bring your own dinner tomorrow.")[0], [("word_other", "lunch", "dinner")])
+        fix, q = self.parts("It costs four hundred ninety nine rupees a month.", "It costs 499 rupees a month.")
+        self.assertEqual(fix, [])                     # digits and words for a number cannot be told apart: left out, and said so
+        self.assertIn("numbers written in digits", self.m.told(self.E, q))
+
+    def test_every_word_lands_on_its_sentence(self):
+        """As many sentences in the script as the voice says: every one begins where the voice begins it."""
+        script = " ".join(("one two three four five six seven eight nine ten eleven twelve".split() * 9)[k] + ("." if k % 6 == 5 else "") for k in range(6 * len(self.talk)))
+        q = earmark.words(self.voice, script)
+        self.assertEqual(len(q["words"]), 6 * len(self.talk))
+        for k, (a, b) in enumerate(self.talk):
+            self.assertAlmostEqual(q["words"][6 * k][0], a, delta=.08)
+            self.assertAlmostEqual(q["words"][6 * k + 5][1], b, delta=.08)
+        self.assertTrue(all(a < b for a, b, _ in q["words"]) and all(p[1] <= n[0] + 1e-6 for p, n in zip(q["words"], q["words"][1:])))
+        self.assertTrue(all(any(c - .01 <= a and b <= d + .01 for c, d in self.talk) for a, b, _ in q["words"]), q["words"])       # no word across a pause
+        long = earmark.words(self.voice, script * 5)
+        self.assertIn("more than anybody says", long["note"])
+
+    def test_captions_from_a_script(self):
+        script = at("wd-script.txt")
+        with open(script, "w", encoding="utf-8") as fh:
+            fh.write("This is a line. " * len(self.talk))
+        srt = at("wd-made.srt")
+        self.assertEqual(earmark.words(self.voice, script, write=srt)["written"], srt)
+        cues = earmark.cues_of(open(srt, encoding="utf-8").read())
+        self.assertEqual(len(cues), len(self.talk))
+        for (a, b, text), (c, d) in zip(cues, self.talk):
+            self.assertEqual(text, "This is a line")
+            self.assertTrue(abs(a - c) < .08 and abs(b - d) < .08, (a, b, c, d))
+        self.assertEqual([q["id"] for q in earmark.captions(self.voice, srt)[0]["fix"]], [])
+        r = cli("words", self.voice, "--script", script, "--write", srt)
+        self.assertEqual(r.returncode, 1)             # nothing is written over
+        self.assertIn("nothing is written over", r.stderr)
+        made = at("wd-made.json")
+        self.assertEqual(cli("words", self.voice, "--script", script, "--write", made).returncode, 0)
+        rows = json.load(open(made, encoding="utf-8"))
+        self.assertEqual((len(rows), sorted(rows[0])), (4 * len(self.talk), ["end", "start", "word"]))
+        self.assertEqual(len(earmark.transcript(self.voice, 30, made)), len(rows))      # and it is read again as a transcript
+
+    def test_late_captions_are_moved_back(self):
+        lines = [[a, b, "a short line of text"] for a, b in self.talk]
+        for late in (.62, -.5):
+            f = self.m.written(at("wd-late%g.srt" % late), [[max(0, a + late), b + late, t] for a, b, t in lines])
+            q = earmark.captions(self.voice, f, True)[0]
+            self.assertIn("captions_off", [x["id"] for x in q["fix"]])
+            self.assertAlmostEqual(q["offset_ms"], 1000 * late, delta=40)
+            self.assertTrue(q["repaired"].endswith("-retimed.srt") and os.path.isfile(f))
+            self.assertEqual(q["now"], [])
+            new = earmark.cues_of(open(q["repaired"], encoding="utf-8").read())
+            self.assertEqual([t for *_, t in new], [t for *_, t in lines])
+            for (a, b, _), (c, d, _) in zip(new, lines):
+                self.assertAlmostEqual(a, c, delta=.06)
+            again = earmark.captions(self.voice, f, True)[0]["repaired"]
+            self.assertEqual(again, q["repaired"])    # its own file from before is written again, under the same name
+
+    def test_lines_with_a_fault_of_their_own(self):
+        lines = [[a, b, "a short line of text"] for a, b in self.talk]
+        gap = max(zip(self.talk, self.talk[1:]), key=lambda z: z[1][0] - z[0][1])
+        lines[2][1] = lines[2][0] + .15               # it flashes by
+        gone = lines.pop(4)                           # a sentence without a line
+        lines = sorted(lines + [[29.0, 31.5, "Follow for more"]])
+        f = self.m.written(at("wd-odd.vtt"), lines)
+        q = earmark.captions(self.voice, f, at("wd-odd-new.vtt"))[0]
+        found = {x["id"]: x for x in q["fix"]}
+        self.assertTrue({"caption_fast", "speech_bare", "caption_late_end"} <= set(found), (q["fix"], gap))
+        self.assertNotIn("captions_off", found)
+        self.assertTrue(any(abs(a - gone[0]) < .2 for a, _ in found["speech_bare"]["spots"]), (gone, found["speech_bare"]))
+        self.assertNotIn("caption_fast", q["now"])
+        self.assertTrue(open(q["repaired"], encoding="utf-8").read().startswith("WEBVTT\n\n"))
+        r = cli("captions", self.voice, f, "--repair=" + at("wd-odd.vtt"))
+        self.assertIn("nothing is written over", r.stderr)
+
+    def test_what_cannot_be_read_is_said(self):
+        for a, word in ((("words", self.voice, "--script", at("none.txt")), ""), (("words", self.voice, "--script", "a b c", "--heard", at("none.json")), "not found"),
+                        (("words", self.voice, "--script", "hello there", "--write", at("x.doc")), ".srt, .vtt or .json"), (("words", S.write(at("wd-tune.wav"), S.tune(12)), "--script", "hello there"), "no voice found")):
+            r = cli(*a)
+            self.assertNotIn("Traceback", r.stderr)
+            if word:
+                self.assertEqual(r.returncode, 1, a)
+                self.assertIn(word, r.stderr)
 
 
 class Sums(unittest.TestCase):

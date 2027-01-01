@@ -47,6 +47,19 @@ TOOLS = [
          dict(voice=FILE("The voice, a finished sound, or the music alone."), music=FILE("The music, when it is a file of its own."), words=WORDS, purpose=FOR,
               longest={"type": "number", "description": "Seconds a shot may last. 3.5 for a short, 6 for a longer video when left out."},
               fps={"type": "number", "description": "Frames a second. Then every cut sits on a frame."}), ["voice"]),
+    tool("check_script", "Compare a script with what was said", "Compares a script with the transcript a speech-to-text program made of the voice: words that are missing, added or other, each with its second. "
+         "Spelling, capitals and the letters a word is written in do not count, so Telugu or Hindi typed in English letters can be compared with the same words in their own script. "
+         "earmark has no speech-to-text inside: make the transcript first, with word times.",
+         dict(voice=FILE("The voice."), script={"type": "string", "description": "The script as text, or the full path of a file that holds it."},
+              transcript=FILE("What was heard: JSON with a start, an end and a word, captions (.srt, .vtt), or plain text.")), ["voice", "script", "transcript"]),
+    tool("write_captions", "Time a script on the voice", "Writes captions, or a list of word times, from the script and the voice alone, in any language, with no speech-to-text: words are shared out by their "
+         "syllables and pinned to the pauses. Starts of lines are good to about a tenth of a second when the voice says what the script says.",
+         dict(voice=FILE("The voice, without music."), script={"type": "string", "description": "The script as text, or the full path of a file that holds it."},
+              to=FILE("The new file: .srt or .vtt for captions, .json for word times. It must not be there yet.")), ["voice", "script", "to"], True),
+    tool("check_captions", "Check captions against the voice", "Says whether captions are early or late as a whole, and which lines have nobody speaking, flash by too fast, lie on top of each other or are missing. "
+         "With repair a new caption file is written, moved onto the voice; the old one stays.",
+         dict(voice=FILE("The voice without music, or the film when it has no music."), captions=FILE("The captions, .srt or .vtt."),
+              repair={"type": "boolean", "description": "Write the lines again, on the voice."}, to=FILE("Where the new captions go. Left out: next to the old ones.")), ["voice", "captions"], True),
     tool("view", "Show a file as a page", "Writes the review of a file as one page that works like video editing software: player, picture, voice and music on tracks, a flag on every fault. "
          "Returns the path of the page, to open in a browser.",
          dict(file=FILE("The sound or video file."), to=FILE("Where the page goes: a .html name, or a folder ending in a slash. Left out: among earmark's own results."), purpose=FOR), ["file"], True),
@@ -80,6 +93,18 @@ def call(E, name, a):
         page = E.view(f, R, to or True)
         return "VIEW " + page, dict(page=page)
     f = path(a, "voice")
+    if name in ("check_script", "write_captions"):
+        text = os.path.expanduser(a["script"])
+        text = text if len(text) < 1000 and os.path.isfile(text) else a["script"]
+        q = E.words(f, text, path(a, "transcript", False), to if name == "write_captions" else None)
+        if name == "check_script":
+            return E.part("words").told(E, q, ("the script", os.path.basename(a["transcript"]))), q
+        return "\n".join(["WRITTEN %s, %d lines, %d words" % (q["written"], len(q["lines"]), len(q["words"]))] + (["NOTE " + q["note"]] if "note" in q else [])), {k: q[k] for k in ("written", "lines", "pace", "note") if k in q}
+    if name == "check_captions":
+        q = E.captions(f, path(a, "captions"), (to or True) if a.get("repair") else None)[0]
+        rows = ["CAPTIONS %s  %d lines" % (os.path.basename(a["captions"]), q["cues"]), "FIX" if q["fix"] else "FIX nothing found"] + ["%d %s. %s." % (k + 1, x["what"], x["do"]) for k, x in enumerate(q["fix"])]
+        rows += ["REPAIRED %s%s" % (q["repaired"], ", left: " + ", ".join(q["now"]) if q["now"] else "")] if q.get("repaired") else []
+        return "\n".join(rows), {k: q[k] for k in ("cues", "fix", "offset_ms", "repaired", "now") if k in q}
     if name == "mix":
         how = {k: a[k] for k in ("under", "up") if a.get(k) is not None}
         q = E.mix(f, path(a, "music", False), (), to, own(f), not a.get("plan_only"), loop=bool(a.get("loop")), **how)
