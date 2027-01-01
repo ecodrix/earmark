@@ -6,6 +6,7 @@ Code, MIT licence: https://github.com/ecodrix/earmark
 Install in Claude Code: /plugin marketplace add ecodrix/earmark, then /plugin install earmark@ecodrix-earmark
 Install for other agents: npx skills add ecodrix/earmark
 Install in a terminal: pipx install "earmark[ffmpeg] @ git+https://github.com/ecodrix/earmark"
+See it at work on a film with four mistakes: https://ecodrix.github.io/earmark/view/
 
 ## Guides
 

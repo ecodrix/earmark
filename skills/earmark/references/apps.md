@@ -2,7 +2,7 @@
 
 For whoever builds it into a product: a video editor, a podcast tool, a render pipeline, a test. Everything runs on the machine the app runs on. No server, no key, no upload.
 
-Contents: 1 put it in, 2 call it, 3 what comes back, 4 act on it, 5 ship it.
+Contents: 1 put it in, 2 call it, 3 what comes back, 4 act on it, 5 show it, 6 ship it.
 
 ## 1. Put it in
 
@@ -44,6 +44,8 @@ import earmark
 r = earmark.review("episode.mp3", {"for": "podcast"})
 print([f["id"] for f in r["fix"]])
 print(earmark.report(r))          # the same as the command prints
+earmark.view("episode.mp3", r, "review.html")                      # the page of section 5
+r = earmark.review("new.mp3", {"for": "podcast"}, since="episode.mp3")    # r["since"]: what a repair did
 ```
 
 - Exit code 0: it was read. 1: it could not be, with one sentence on stderr. With `--strict`, 3: read, and something is to be repaired. That stops a build.
@@ -58,7 +60,8 @@ The fields for a screen. The rest is in `references/music.md`.
 
 | Key | Holds |
 |---|---|
-| `fix` | What to repair, worst first: `id`, `at`, `what`, `do`, and numbers to act on. Ids: `references/purposes.md` |
+| `fix` | What to repair, worst first: `id`, `at`, `what`, `do`, and numbers to act on. Ids: `references/purposes.md`. With words known: `said` at that place, or `between` [before, after] around a hole |
+| `since` | With `--since`: `repaired`, `left` and `new`, each a list of `id`, `n` (places) and `what` |
 | `your_ear` | Up to four `[second, question]`. Show them as buttons that jump there |
 | `need` | The rules that were used: `for`, `guessed`, and every limit |
 | `sound` | `lufs`, `true_peak_db`, `lra`, `silences`, `rms_db`, `floor_db`, `curve` (one dB value per second, to draw) |
@@ -67,6 +70,7 @@ The fields for a screen. The rest is in `references/music.md`.
 | `pulse`, `sections`, `moments` | Beat grid, parts and drops, for a timeline |
 | `picture` | `at` (every cut), `still`, `black`, `frame`, `fps` |
 | `image` | Path of one picture of the whole file, a PNG 1400 pixels wide |
+| `view`, `close` | With `--view` and `--close`: the path of the page and of the close-ups |
 
 Keys are added from version to version and never renamed. Ignore what you do not know.
 
@@ -86,7 +90,15 @@ Keys are added from version to version and never renamed. Ignore what you do not
 
 Ask before a repair that changes the content. Black, silence and a held picture can be meant.
 
-## 5. Ship it
+## 5. Show it
+
+`--view=FILE.html`, or `earmark.view(file, reading, to)`, writes the editor page: player, tracks, flags, the list. One file, no network, works from disk and in an `<iframe>` or a webview. `--view=FOLDER/` keeps the film and the pictures as files beside it, which a server can deliver in parts.
+
+- The film inside is a small copy, at most 1280 pixels. Over 15 minutes, or when the copy passes 40 MB, the page points at the file on disk instead: then it only works on that machine.
+- Voice and music are told apart for the eye, not separated. Under speech the music's wave is an estimate from the gaps between words. Do not offer it for listening.
+- The page is dark, fits a phone, and its text is English. To draw your own timeline, use the JSON of section 3: everything on the page comes from there, except the two waves.
+
+## 6. Ship it
 
 - Keep `LICENSES.md` in the folder. earmark is MIT, so you may sell what you build with it. The voice model is MIT too. `names.npz`, the one that guesses instruments, is ISC and learned from music collections with terms of their own: for a product you sell, `--no-names` leaves it out. What you lose: instrument names, a steadier mood guess, and about one drumless song in seven gets drums listed.
 - ffmpeg has its own licence, LGPL or GPL depending on the build. earmark only starts it as a program.

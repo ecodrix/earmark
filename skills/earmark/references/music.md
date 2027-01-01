@@ -148,7 +148,7 @@ One line. Times are seconds from the start of the file, or of the `--ss` window.
 
 ## 9. For whoever edits the code
 
-- `earmark.py` holds the start-up, the review, the single measurements and the one pass over the picture. `listen.py` is the ear. `needs.py` holds every rule about right and wrong, and nothing else does: measuring never depends on the purpose, so another purpose costs no new measurement. A change in what is measured needs a new `VERSION`, or old readings are served from disk. `voice.npz` and `names.npz` are two small models, see `LICENSES.md`.
+- `earmark.py` holds the start-up, the review, the single measurements and the one pass over the picture. `listen.py` is the ear. `view.py` turns a reading into the editor page (`view.html`, which holds its own font) and the close-ups. `needs.py` holds every rule about right and wrong, and nothing else does: measuring never depends on the purpose, so another purpose costs no new measurement. A change in what is measured needs a new `VERSION`, or old readings are served from disk. `voice.npz` and `names.npz` are two small models, see `LICENSES.md`.
 - Apps read `--json`, `check`, `ab`, `captions` and `beats`. Names, keys and fix ids may be added, none may go.
 - It must run with `python -I`, Python 3.8 and numpy 1.24, on Linux, Mac and Windows, with ffmpeg 4.1 and with ffmpeg alone, without ffprobe. The parts are loaded by path.
 - A matrix product whose rows overlap in memory, as from a sliding window, runs 20 times slower than a copy of it. `np.ascontiguousarray` first.

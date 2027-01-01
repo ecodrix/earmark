@@ -191,7 +191,9 @@ def judge(R, own=None):
         said = sorted(curve[i] for p, q in v["phrases"] for i in range(int(p) + 1, min(int(q), len(curve)))) or [0]
         calm = lambda part: all(q < said[len(said) // 2] - 20 for q in part)
         first, last = max(first, a) if calm(curve[:int(a)]) else first, min(last, b) if calm(curve[int(b) + 1:]) else last
-    dead = [[a, b] for a, b in s.get("silences", []) if a > max(.5, first) and b < min(dur - .5, last) and not any(m["kind"] == "stop" and abs(m["t"] - a) < .5 for m in R.get("moments", []))]
+    breath = (2 if v else 4) * 60 / ((R.get("pulse") or {}).get("bpm") or 100) + .1                # a stop is an effect for a bar, under a voice for half of one. What lasts longer is a hole
+    stops = [m["t"] for m in R.get("moments", []) if m["kind"] == "stop"]
+    dead = [[a, b] for a, b in s.get("silences", []) if a > max(.5, first) and b < min(dur - .5, last) and not (b - a <= breath and any(abs(t - a) < .5 for t in stops))]
     dead += [[a, a + g] for a, g, q in (v or {}).get("pauses", []) if q <= (-20 if "picture" in R else -8) and not any(a < d + .3 and a + g > c - .3 for c, d in dead)]
     dead = sorted([a, b] for a, b in dead if N["pause"] and b - a >= N["pause"])
     spots("dead_air", "DEAD AIR", dead, "Close the gap, or let the music carry it")
@@ -285,6 +287,46 @@ def judge(R, own=None):
         if all(abs(q - p[0]) > 1.5 for p in seen):
             seen.append([round(float(q), 2), why])
     R["fix"], R["your_ear"] = fix, sorted(seen[:4])
+    for q in fix if R.get("_words") else ():
+        quote(q, R)
+    return R
+
+
+def quote(q, R, most=9):
+    """Puts the words next to a fault: said, what is heard there, or between, the words before and after a hole."""
+    say, w, some = lambda p: " ".join(x[2] for x in p), R["_words"], lambda p, last=False: p[-4:] if last else p[:4]
+    a = q["spots"][0][0] if q.get("spots") else q["at"]
+    if a is None:
+        return
+    ends = {s: e for s, e in (R.get("voice") or {}).get("phrases", [])}
+    b = q["spots"][0][1] if q.get("spots") and q["spots"][0][1] else ends.get(a, a + .5)
+    there = [x for x in w if a - .1 <= (x[0] + x[1]) / 2 <= b + .1]
+    if there and q["id"] not in ("dead_air", "late_start", "silent_end"):
+        q["said"] = say(there[:most]) + (" ..." if len(there) > most else "")
+    else:
+        before, after = [x for x in w if x[1] <= a + .25 and x[1] > a - 8], [x for x in w if x[0] >= b - .25 and x[0] < b + 8]
+        if before or after:
+            q["between"] = [say(some(before, True)), say(some(after))]
+
+
+def places(q):
+    return len(q.get("spots") or [0])
+
+
+def compare(R, old):
+    """What a repair did. Faults are matched by kind, for a repair moves everything behind it to another second."""
+    was, now, rows = {}, {}, {"repaired": [], "left": [], "new": []}
+    for q in old["fix"]:
+        was.setdefault(q["id"], []).append(q)
+    for q in R["fix"]:
+        now.setdefault(q["id"], []).append(q)
+    for id in list(was) + [k for k in now if k not in was]:
+        a, b = sum(map(places, was.get(id, []))), sum(map(places, now.get(id, [])))
+        for key, n, src in (("repaired", a - b, was), ("left", min(a, b), now), ("new", b - a, now)):
+            if n > 0:
+                rows[key].append(dict(id=id, n=n, what=src[id][0]["what"]))
+    R["since"] = dict(rows, file=old["file"], dur=[old["dur"], R["dur"]], lufs=[(old.get("sound") or {}).get("lufs"), (R.get("sound") or {}).get("lufs")])
+    R["_old"] = old
     return R
 
 
@@ -297,7 +339,7 @@ def lines(v, N, add):
     if two and two[1] - two[0] >= N["line"]:
         quiet = [t for t, q in lv if q < sum(two) / 2]
         add("two_levels", "TWO LEVELS OF VOICE, %.0f dB apart. Quieter from %s in %d of %d lines" % (two[1] - two[0], clock(quiet[0]), len(quiet), len(lv)),
-            "Probably two people or two takes. Raise the quieter one before the mix", quiet[0], gain_db=round(two[1] - two[0], 1), spots=[[t, None] for t in quiet[:60]])
+            "Probably two people or two takes. Raise the quieter one before the mix", quiet[0], gain_db=round(two[1] - two[0], 1), spots=[[t, None] for t in quiet[:400]])
         return
     mid = sorted(q for _, q in lv)[len(lv) // 2]
     odd = sorted(([t, q - mid] for t, q in lv if abs(q - mid) >= N["line"]), key=lambda p: -abs(p[1]))
@@ -305,7 +347,7 @@ def lines(v, N, add):
         o = [q for q in odd if q[1] * side > 0]
         if len(o) > 2:
             add("line_level", "%d LINES %s than the others, by up to %.0f dB, at %s" % (len(o), word, abs(o[0][1]), ", ".join(clock(t) for t in sorted(t for t, _ in o)[:6]) + (" ..." if len(o) > 6 else "")),
-                "Level the lines before the music goes under", min(t for t, _ in o), spots=[[t, None] for t, _ in o[:60]])
+                "Level the lines before the music goes under", min(t for t, _ in o), spots=[[t, None] for t, _ in o[:400]])
         else:
             for t, q in o:
                 add("line_level", "VOICE %s by %.0f dB at %s than in the other lines" % (word, abs(q), clock(t)), "Level the lines before the music goes under", t, gain_db=-round(q, 1))

@@ -1673,7 +1673,10 @@ def report(R, full=False, fixes=False):
     out.append("EARMARK %s  %s  %s%s%s" % (R["file"], clock(R["dur"]), what, ". Checked as %s%s" % (N["for"], " (a guess, --for changes it)" if N["guessed"] else "") if N else "",
                                             "  (first 10 minutes only)" if R.get("cut_short") else "  (times count from %s of the file)" % clock(R["window_from_s"]) if "window_from_s" in R else ""))
     if N.get("for") != "study":
-        out += ["FIX"] + ["%d %s. %s." % (i + 1, q["what"], q["do"]) for i, q in enumerate(R["fix"])] if R["fix"] else ["FIX nothing found"]
+        if R.get("since"):
+            out.append(progress(R["since"]))
+        words = lambda q: '\n  "%s"' % q["said"] if q.get("said") else "\n  " + ", ".join('%s "%s"' % (w, x) for w, x in zip(("after", "before"), q["between"]) if x) if q.get("between") else ""
+        out += ["FIX"] + ["%d %s. %s.%s" % (i + 1, q["what"], q["do"], words(q)) for i, q in enumerate(R["fix"])] if R["fix"] else ["FIX nothing found"]
     if fixes:
         return "\n".join(out)
     if s.get("lufs") is not None and s.get("true_peak_db") is not None:
@@ -1736,6 +1739,14 @@ def report(R, full=False, fixes=False):
     return "\n".join(out)
 
 
+def progress(q):
+    """One line on what a repair did, against the older version."""
+    n = {k: sum(p["n"] for p in q[k]) for k in ("repaired", "left", "new")}
+    t = "SINCE %s  " % q["file"] + ("%d of %d repaired" % (n["repaired"], n["repaired"] + n["left"]) if n["repaired"] + n["left"] else "nothing was wrong there")
+    t += (", %d new: %s" % (n["new"], ", ".join(p["what"] for p in q["new"])) if n["new"] else ", nothing new") + ". %s became %s" % tuple(clock(s) for s in q["dur"])
+    return t + (", %.1f LUFS became %.1f" % tuple(q["lufs"]) if None not in q["lufs"] else "")
+
+
 def voice_line(R, v):
     u, room = v["under"], v.get("room")
     t = "VOICE talks %d%% of the time" % (100 * v["share"]) + (", longest pause %.1f s at %s" % (v["longest_pause"][1], clock(v["longest_pause"][0])) if v["longest_pause"] and v["longest_pause"][1] >= .5 else "")
@@ -1775,11 +1786,12 @@ def for_musicians(R, p, k, ph, pic):
 
 
 # ------------------------------------------------------------------ the map: one picture of the whole track
-GLYPH = dict(zip(" #%+-./0123456789:>ABCDEFGHIJKLMNOPQRSTUVWXYZmsxb", (
+GLYPH = dict(zip(" #%+-./0123456789:>ABCDEFGHIJKLMNOPQRSTUVWXYZmsxb,'\"?!();", (
     "0000000000 147F147F14 2313086462 08083E0808 0808080808 0060600000 2010080402 3E5149453E 00427F4000 4261514946 2141454B31 1814127F10 2745454539 3C4A494930 0171090503 "
     "3649494936 064949291E 0036360000 0041221408 7E1111117E 7F49494936 3E41414122 7F4141221C 7F49494941 7F09090901 3E4149497A 7F0808087F 00417F4100 2040413F01 7F08142241 "
     "7F40404040 7F020C027F 7F0408107F 3E4141413E 7F09090906 3E4151215E 7F09192946 4649494931 01017F0101 3F4040403F 1F2040201F 3F4038403F 6314081463 0708700807 6151494543 "
-    "7C04180478 4854545420 4428102844 7F48444438").split()))
+    "7C04180478 4854545420 4428102844 7F48444438 0050300000 0005030000 0007000700 0201510906 00005F0000 001C224100 0041221C00 0056360000").split()))
+PLAIN = str.maketrans({"\u2018": "'", "\u2019": "'", "\u201c": '"', "\u201d": '"', "\u2013": "-", "\u2014": "-", "\u2026": "..."})
 HEAT = np.array([[52, 66, 92], [58, 96, 130], [66, 134, 140], [120, 160, 100], [206, 168, 70], [232, 118, 58], [226, 70, 62]], float)
 
 
@@ -1787,6 +1799,24 @@ def heat(v):
     v = np.clip(np.asarray(v, float), 0, 1) * (len(HEAT) - 1)
     i = np.minimum(v.astype(int), len(HEAT) - 2)
     return HEAT[i] + (HEAT[i + 1] - HEAT[i]) * (v - i)[..., None]
+
+
+def letters(I, px, y, s, c=(205, 210, 220), k=1, box=None):
+    """Writes on a picture held as numbers, in capitals of five by seven points. k makes them larger, box is where they have to stop."""
+    px = int(px)
+    for ch in s.translate(PLAIN):
+        g = GLYPH.get(ch) or GLYPH.get(ch.upper())
+        if g and px + 5 * k < I.shape[1] and (box is None or px + 5 * k < box):
+            for j in range(5):
+                for i in range(7):
+                    if int(g[2 * j:2 * j + 2], 16) >> i & 1:
+                        I[y + i * k:y + (i + 1) * k, px + j * k:px + (j + 1) * k] = c
+        px += 6 * k
+
+
+def saved(I, out):
+    p = subprocess.run([FFMPEG, "-y", "-v", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", "%dx%d" % (I.shape[1], len(I)), "-i", "-", "-frames:v", "1", out], input=I.tobytes(), capture_output=True, **QUIET)
+    return p.returncode == 0
 
 
 def drawn(folder, R, S, lev, o, L, *more):
@@ -1808,17 +1838,7 @@ def draw_map(R, S, lev, o, L, out, film=None, cuts=(), rate=FPS):
     x = lambda t: X0 + (np.asarray(t, float) / dur * (W - X0 - 8))
     cols = np.arange(X0, W - 8)
     at = lambda v, rate: v[np.clip(((cols - X0) / (W - X0 - 8) * dur * rate).astype(int), 0, len(v) - 1)]
-
-    def text(px, y, s, c=(205, 210, 220), k=1, box=None):
-        px = int(px)
-        for ch in s:
-            g = GLYPH.get(ch) or GLYPH.get(ch.upper())
-            if g and px + 5 * k < W and (box is None or px + 5 * k < box):
-                for j in range(5):
-                    for i in range(7):
-                        if int(g[2 * j:2 * j + 2], 16) >> i & 1:
-                            I[y + i * k:y + (i + 1) * k, px + j * k:px + (j + 1) * k] = c
-            px += 6 * k
+    text = lambda *a, **k: letters(I, *a, **k)
     if film is not None:
         w = min(film.shape[1], W - X0 - 8)
         I[:film.shape[0], X0:X0 + w] = film[:, :w]
@@ -1896,8 +1916,7 @@ def draw_map(R, S, lev, o, L, out, film=None, cuts=(), rate=FPS):
     for t in np.arange(0, dur, step):
         I[y - 2:y + 3, int(x(t))] = (190, 195, 205)
         text(x(t) + 3, y, "%d:%02d" % (t // 60, t % 60))
-    p = subprocess.run([FFMPEG, "-y", "-v", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", "%dx%d" % (W, len(I)), "-i", "-", "-frames:v", "1", out], input=I.tobytes(), capture_output=True, **QUIET)
-    return p.returncode == 0
+    return saved(I, out)
 
 
 # ------------------------------------------------------------------ run

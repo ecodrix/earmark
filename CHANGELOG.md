@@ -1,5 +1,16 @@
 # Changes
 
+## 3.2
+
+Now you can see what it hears.
+
+- `--view`: the reading as a page that looks and works like video editing software. Player, pictures, voice and music on tracks, a flag on every fault, and a click plays it. One file to send, nothing to install. What is meant to be so can be marked, and the rest copied as a list for your agent.
+- `--since OLDER_FILE`: what a repair did. Which faults are gone, which are left, which are new. With `--view` both versions are on one page, and every sentence slides to its new place.
+- Words: with captions or a transcript next to the file, every fault names the sentence. `--words FILE` takes them from elsewhere.
+- `--close`: one picture with the frames and waves around every fault, for agents that read pictures.
+- For apps: lines that are too quiet come with all their places now, up to 400 instead of 60.
+- Fixed: a hole of two seconds in voice and music passed as a "stop" in the music. Under a voice a stop may now last half a bar, without one a whole bar.
+
 ## 3.1
 
 Open source under the MIT licence, and a good deal faster.
