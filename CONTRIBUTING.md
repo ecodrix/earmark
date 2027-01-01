@@ -30,3 +30,5 @@ The pages are in `site/`, one HTML file each. `python3 site/build.py` writes the
 ## A new version
 
 Raise `VERSION` in `earmark.py` and `version` in `.claude-plugin/plugin.json`, write it into `CHANGELOG.md`, then publish a release with the tag `v` and that number. GitHub packs `earmark.skill` and adds it to the release.
+
+The same tag builds the package for PyPI and checks it. It is sent there only when the repository variable `PYPI` is `on`: the two steps for that are at the top of `.github/workflows/pypi.yml`.

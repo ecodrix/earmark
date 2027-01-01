@@ -1,6 +1,6 @@
 # earmark: check audio and video files, know what to repair and at which second
 
-[![tests](https://github.com/ecodrix/earmark/actions/workflows/test.yml/badge.svg)](https://github.com/ecodrix/earmark/actions/workflows/test.yml) [![MIT licence](https://img.shields.io/badge/licence-MIT-171d4f)](LICENSE) [![release](https://img.shields.io/github/v/release/ecodrix/earmark?color=171d4f)](https://github.com/ecodrix/earmark/releases)
+[![tests](https://github.com/ecodrix/earmark/actions/workflows/test.yml/badge.svg)](https://github.com/ecodrix/earmark/actions/workflows/test.yml) [![MIT licence](https://img.shields.io/badge/licence-MIT-171d4f)](LICENSE) [![release](https://img.shields.io/github/v/release/ecodrix/earmark?color=171d4f)](https://github.com/ecodrix/earmark/releases) [![sponsor](https://img.shields.io/badge/sponsor-on_GitHub-171d4f)](https://github.com/sponsors/dhanesh1232)
 
 Ears and eyes for AI agents, scripts and creators. Give earmark a sound or video file and it names what is wrong, and at which second: dead air, music over the voice, loudness (LUFS), hum, noise, black frames, cuts beside the beat. Then it repairs what a finished file lets it repair, and checks its own work. It works as a skill in Claude Code, Codex and Cursor, as a command, and inside your own app. Everything runs on your machine with ffmpeg and numpy.
 
@@ -230,6 +230,10 @@ Measured on files with a known answer: 176 songs, voices in Telugu, Hindi and En
 ## Work on it
 
 It said something wrong about your file? [Tell us](https://github.com/ecodrix/earmark/issues/new/choose), that helps most. Code, tests and how a version is made: [CONTRIBUTING.md](CONTRIBUTING.md). The website and the pictures here are made in `site/`.
+
+## Support it
+
+earmark is free. If it saves you an evening of listening for faults, you can [sponsor the work on GitHub](https://github.com/sponsors/dhanesh1232), once or every month. A star helps others find it.
 
 ## Licence
 

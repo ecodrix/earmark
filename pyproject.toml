@@ -29,6 +29,7 @@ Homepage = "https://ecodrix.github.io/earmark/"
 Source = "https://github.com/ecodrix/earmark"
 Issues = "https://github.com/ecodrix/earmark/issues"
 Changes = "https://github.com/ecodrix/earmark/blob/main/CHANGELOG.md"
+Funding = "https://github.com/sponsors/dhanesh1232"
 
 [project.scripts]
 earmark = "earmark:command"
