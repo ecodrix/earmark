@@ -1,0 +1,29 @@
+name: publish
+
+# Puts the version in the code on PyPI, so that `pip install earmark` works. Started by hand: Actions, publish, Run workflow.
+# Before the first run, once: on pypi.org add a trusted publisher for the project earmark
+# (owner ecodrix, repository earmark, workflow publish.yml, environment pypi). No password or token is kept here.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  pypi:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: pypi
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+      - name: Links in the README that point into this repository get their full address, for the page on PyPI
+        run: python tests/readme_for_pypi.py
+      - run: python -m pip install -q build
+      - run: python -m build
+      - uses: pypa/gh-action-pypi-publish@release/v1

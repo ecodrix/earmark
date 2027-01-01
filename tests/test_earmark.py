@@ -795,6 +795,76 @@ class Make(unittest.TestCase):
         self.assertEqual(json.loads(cli("shots", self.voice, self.music, "--json").stdout)["shots"], earmark.shots(self.voice, self.music)["shots"])
 
 
+class Serve(unittest.TestCase):
+    """earmark as a tool server for programs that speak the Model Context Protocol."""
+
+    META = {"io.modelcontextprotocol/protocolVersion": "2026-07-28", "io.modelcontextprotocol/clientInfo": {"name": "test", "version": "1"}, "io.modelcontextprotocol/clientCapabilities": {}}
+
+    @classmethod
+    def setUpClass(cls):
+        cls.voice = S.write(at("sv-voice.wav"), S.voice(14), channels=1)
+
+    def talk(self, *lines):
+        sent = "".join((q if isinstance(q, str) else json.dumps(q)) + "\n" for q in lines)
+        r = subprocess.run([sys.executable, "-I", SCRIPT, "mcp"], input=sent.encode(), capture_output=True, env=os.environ)
+        self.assertEqual(r.returncode, 0, r.stderr.decode())
+        return [json.loads(q) for q in r.stdout.decode("utf-8").splitlines()]         # every line it writes is a message, or this fails
+
+    def ask(self, id, method, new=False, **p):
+        return dict(jsonrpc="2.0", id=id, method=method, params=dict(p, **({"_meta": self.META} if new else {})))
+
+    def test_the_old_way_with_a_handshake(self):
+        out = self.talk(self.ask(1, "initialize", protocolVersion="2025-06-18", capabilities={}, clientInfo={"name": "test", "version": "1"}), dict(jsonrpc="2.0", method="notifications/initialized"),
+                        self.ask(2, "tools/list"), self.ask(3, "ping"), self.ask(4, "tools/call", name="listen", arguments={"file": self.voice, "purpose": "podcast"}),
+                        self.ask(5, "initialize", protocolVersion="1999-01-01", capabilities={}, clientInfo={"name": "test", "version": "1"}))
+        self.assertEqual([q["id"] for q in out], [1, 2, 3, 4, 5])                      # the notification gets no answer
+        self.assertEqual((out[0]["result"]["protocolVersion"], out[0]["result"]["serverInfo"]["name"], out[0]["result"]["serverInfo"]["version"]), ("2025-06-18", "earmark", earmark.VERSION))
+        self.assertIn("tools", out[0]["result"]["capabilities"])
+        names = [t["name"] for t in out[1]["result"]["tools"]]
+        self.assertTrue({"listen", "plan_repair", "repair", "mix", "shots", "view"} <= set(names), names)
+        for t in out[1]["result"]["tools"]:
+            self.assertRegex(t["name"], r"^[A-Za-z0-9_.-]{1,64}$")
+            self.assertEqual(t["inputSchema"]["type"], "object")
+            self.assertTrue(set(t["inputSchema"]["required"]) <= set(t["inputSchema"]["properties"]) and len(t["description"]) > 60, t["name"])
+        self.assertNotIn("resultType", out[1]["result"])                               # a client of the old kind gets what it knows
+        self.assertEqual(out[2]["result"], {})
+        heard = out[3]["result"]
+        self.assertFalse(heard["isError"])
+        self.assertTrue(heard["content"][0]["text"].startswith("EARMARK sv-voice.wav") and "Checked as podcast" in heard["content"][0]["text"], heard["content"][0]["text"][:200])
+        self.assertEqual(heard["structuredContent"]["file"], "sv-voice.wav")
+        self.assertIn("loudness", [q["id"] for q in heard["structuredContent"]["fix"]])
+        self.assertEqual(out[4]["result"]["protocolVersion"], "2025-11-25")             # a version it does not know: its newest of the old kind
+
+    def test_the_new_way_without_one(self):
+        old = dict(self.META, **{"io.modelcontextprotocol/protocolVersion": "2031-01-01"})
+        out = self.talk(self.ask("a", "server/discover", True), self.ask("b", "tools/list", True), self.ask("c", "tools/call", True, name="shots", arguments={"voice": self.voice, "fps": 25}),
+                        dict(jsonrpc="2.0", id="d", method="tools/list", params={"_meta": old}), self.ask("e", "tools/call", True, name="mix", arguments={"voice": self.voice, "plan_only": True}))
+        found = out[0]["result"]
+        self.assertEqual((found["resultType"], found["supportedVersions"][0], found["cacheScope"]), ("complete", "2026-07-28", "public"))
+        self.assertEqual(found["_meta"]["io.modelcontextprotocol/serverInfo"]["name"], "earmark")
+        self.assertTrue("tools" in found["capabilities"] and found["ttlMs"] > 0 and "2025-11-25" in found["supportedVersions"])
+        self.assertEqual((out[1]["result"]["resultType"], out[1]["result"]["cacheScope"]), ("complete", "public"))
+        shots = out[2]["result"]
+        self.assertEqual((shots["resultType"], shots["isError"]), ("complete", False))
+        self.assertTrue(shots["content"][0]["text"].startswith("SHOTS sv-voice.wav") and shots["structuredContent"]["shots"][0]["frames"][0] == 0)
+        self.assertNotIn("ttlMs", shots)
+        self.assertEqual((out[3]["error"]["code"], out[3]["error"]["data"]["requested"]), (-32022, "2031-01-01"))
+        self.assertIn("2026-07-28", out[3]["error"]["data"]["supported"])
+        self.assertIn("MIX PLAN", out[4]["result"]["content"][0]["text"])
+        self.assertIsNone(out[4]["result"]["structuredContent"]["file"])
+
+    def test_what_a_tool_cannot_do_is_an_answer(self):
+        out = self.talk(self.ask(1, "tools/call", name="listen", arguments={"file": at("nothing.wav")}), self.ask(2, "tools/call", name="listen", arguments={"path": self.voice}),
+                        self.ask(3, "tools/call", name="erase_everything", arguments={}), self.ask(4, "resources/list"), "this is no JSON", dict(jsonrpc="2.0", id=6),
+                        self.ask(7, "tools/call", name="mix", arguments={"voice": self.voice, "under": 2}), self.ask(8, "ping"))
+        self.assertEqual(len(out), 8)
+        self.assertTrue(out[0]["result"]["isError"] and "not found" in out[0]["result"]["content"][0]["text"])
+        self.assertTrue(out[1]["result"]["isError"] and "needs file" in out[1]["result"]["content"][0]["text"])
+        self.assertEqual([q["error"]["code"] for q in (out[2], out[3], out[4], out[5])], [-32602, -32601, -32700, -32600])
+        self.assertTrue(out[6]["result"]["isError"] and "6 to 40" in out[6]["result"]["content"][0]["text"])
+        self.assertEqual(out[7]["result"], {})                                          # and it goes on after every one of them
+
+
 class Sums(unittest.TestCase):
     """Short cuts in the arithmetic must not change an answer."""
 

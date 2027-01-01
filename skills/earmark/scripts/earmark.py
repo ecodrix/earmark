@@ -1192,6 +1192,7 @@ USAGE = """usage: earmark.py FILE or FOLDER ... [--for PURPOSE] [--config FILE o
                   [--music-from SECOND] [--music-at SECOND] [--plan] [--json] [--view]
        earmark.py shots VOICE_OR_SOUND [MUSIC] [--words CAPTIONS.srt] [--for PURPOSE] [--shot LONGEST_SECONDS] [--fps N] [--json]
        earmark.py check FILE [--ss S --t SECONDS] | ab PLAIN SHAPED | captions VOICE_TRACK SUBS.srt | beats MUSIC [VIDEO]
+       earmark.py mcp    (a tool server on stdin and stdout, for Codex, Gemini CLI, Cursor, Claude Code)
        earmark.py selftest | setup | bundle DIR [--no-names] | purposes
 purposes: short, video, podcast, audiobook, tv, tv-us, song, take, loop, sound, study"""
 
@@ -1280,6 +1281,8 @@ def main():
         for k, v in part("needs").KINDS.items():
             print("%-10s %s" % (k, v["about"]))
         return 0
+    if a == ["mcp"]:                                  # a tool server for programs that speak the Model Context Protocol
+        return part("serve").serve(types.SimpleNamespace(**globals()))
     if a[:1] == ["bundle"] and len(a) == 2:
         bundle(a[1], not flag["--no-names"])
         return 0
