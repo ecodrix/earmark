@@ -344,6 +344,10 @@ class Context(unittest.TestCase):
 class Sums(unittest.TestCase):
     """Short cuts in the arithmetic must not change an answer."""
 
+    def test_a_tie_between_two_chords_has_one_answer(self):
+        bars = dict(starts=[0], bar_of=[0])
+        self.assertEqual(earmark.part("listen").loop_text(bars, "C G C G C F C F".split()), (2, "C | G"))
+
     def test_the_sorting_network_finds_the_same_as_sorting(self):
         import numpy as np
         L, dice = earmark.part("listen"), np.random.default_rng(5)

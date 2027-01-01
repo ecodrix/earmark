@@ -10,6 +10,7 @@ Now you can see what it hears.
 - `--close`: one picture with the frames and waves around every fault, for agents that read pictures.
 - For apps: lines that are too quiet come with all their places now, up to 400 instead of 60.
 - Fixed: a hole of two seconds in voice and music passed as a "stop" in the music. Under a voice a stop may now last half a bar, without one a whole bar.
+- Fixed: when two chords came equally often in a loop, chance named one of them. Now a file reads the same every time.
 
 ## 3.1
 

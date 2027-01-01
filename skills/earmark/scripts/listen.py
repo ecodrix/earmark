@@ -1555,7 +1555,7 @@ def loop_text(Hm, chords):
     if k is None:
         return None, " | ".join(chords[:8])
     rows = [chords[first + q::k] for q in range(k)]
-    return k, " | ".join(max(set(r), key=r.count) for r in rows)
+    return k, " | ".join(max(dict.fromkeys(r), key=r.count) for r in rows)          # of two that come equally often the one that comes first, so that a file reads the same every time
 
 
 # ------------------------------------------------------------------ music against picture
