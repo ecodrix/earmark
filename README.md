@@ -2,7 +2,7 @@
 
 [![tests](https://github.com/ecodrix/earmark/actions/workflows/test.yml/badge.svg)](https://github.com/ecodrix/earmark/actions/workflows/test.yml) [![MIT licence](https://img.shields.io/badge/licence-MIT-171d4f)](LICENSE) [![release](https://img.shields.io/github/v/release/ecodrix/earmark?color=171d4f)](https://github.com/ecodrix/earmark/releases)
 
-Ears and eyes for AI agents, scripts and creators. Give earmark a sound or video file and it names what is wrong, and at which second: dead air, music over the voice, loudness (LUFS), hum, noise, black frames, cuts beside the beat. Then it repairs what a finished file lets it repair, and checks its own work. It works as a skill in Claude Code, Codex and Cursor, as a command, and inside your own app. Everything runs on your machine with ffmpeg and numpy.
+Ears and eyes for AI agents, scripts and creators. Give earmark a sound or video file and it names what is wrong, and at which second: dead air, music over the voice, loudness (LUFS), hum, noise, black frames, cuts beside the beat. Then it repairs what a finished file lets it repair, and checks its own work. It also makes things: a voice mixed with its music, cuts on the beat, captions from a script. It works as a skill in Claude Code, Codex and Cursor, as a command, and inside your own app. Everything runs on your machine with ffmpeg and numpy.
 
 https://github.com/user-attachments/assets/657a2244-f5e0-4d59-ba48-c9990a3f5d5e
 
@@ -106,6 +106,37 @@ Your file is never touched and nothing is written over. What a finished file doe
 
 `--plan` prints the same edits and writes nothing, as text or as JSON, for an agent or an editing program that repairs on its own tracks. [What it does, and how well it does it](skills/earmark/references/repair.md)
 
+## Let it make the mix, the cuts and the captions
+
+<p><picture>
+  <source media="(max-width: 700px)" srcset="docs/pictures/make-phone.svg">
+  <img src="docs/pictures/make.svg" width="100%" alt="A mix made by earmark. Four film pictures change on the beat before each sentence, each caption begins with its sentence, and the music lies 17 dB under the voice, comes up by 8 dB in the pause and fades out at the end.">
+</picture></p>
+
+One voice, one song and one script went in. This came out:
+
+```
+$ earmark mix voice.wav song.mp3 --for short
+MIXED voice-mixed.wav
+The files you gave are as they were. Done:
+- Music under the voice, 0:00.0 to 0:12.6, turned down 13 dB: the voice stands 17 dB over it
+- Music 8 dB up where nobody speaks: 0:07.2 to 0:09.3
+- Music fades out, 0:11.3 to 0:12.6
+- Loudness to -14 LUFS. Peaks at most -1.5 dBTP
+EARMARK voice-mixed.wav  0:12.6  voice over music. Checked as short
+FIX nothing found
+```
+
+| You have | Run | You get |
+|---|---|---|
+| A voice, or a film with a voice, and a song | `earmark mix VOICE SONG` | The finished sound by one rule: the voice 17 dB over the music, lower where the song swells, up in the pauses, out by a fade, loudness for the purpose. `--plan` gives the gain line for your own tracks |
+| A voice and a song, and no pictures yet | `earmark shots VOICE SONG` | Where the cuts go: a shot for every sentence, on the beat and on the drop |
+| A voice and its script, in any language | `earmark words VOICE --script S.txt --write C.srt` | Captions, with no speech-to-text. Each line begins where its sentence begins |
+| A script and a transcript | `earmark words VOICE --script S.txt --heard T.json` | Words that are missing, added or other, with the second. Telugu typed in English letters is compared with Telugu |
+| Captions that do not fit | `earmark captions VOICE C.srt --repair` | What is wrong with them, and the same lines again, on the voice |
+
+[What each one does, and how well](skills/earmark/references/make.md)
+
 ## What it finds
 
 <p>
@@ -207,7 +238,26 @@ const { fix, your_ear } = JSON.parse(stdout);
 // fix[0] = { id: "missed_moment", at: 9.6, what: "PICTURE MISSES THE DROP at 0:09.6", do: "Move the music 0.22 s later ...", move_s: 0.22 }
 ```
 
-Every fix has an id and the numbers to act on, for a button or for another language. `--plan --json` turns them into edits for your own timeline: cut from here to there, this track 7 dB up. With `--view=FOLDER/` the app gets the editor page as files it can show. In a build, `--strict` ends with code 3 when something needs repair. [All of it, with Python, exit codes and what to ship](skills/earmark/references/apps.md)
+Every fix has an id and the numbers to act on, for a button or for another language. `--plan --json` turns them into edits for your own timeline: cut from here to there, this track 7 dB up. With `--view=FOLDER/` the app gets the editor page as files it can show. [All of it, with Python, exit codes and what to ship](skills/earmark/references/apps.md)
+
+**As tools for an agent.** `earmark mcp` is a tool server for programs that speak the Model Context Protocol, on your machine, with no port open:
+
+```bash
+claude mcp add earmark -- earmark mcp      # Claude Code
+codex mcp add earmark -- earmark mcp       # Codex
+gemini mcp add earmark earmark mcp         # Gemini CLI
+```
+
+Cursor and others take `{"mcpServers": {"earmark": {"command": "earmark", "args": ["mcp"]}}}`.
+
+**In a build.** The job fails when a sound or video file needs repair, and says where:
+
+```yaml
+- uses: ecodrix/earmark@v3.4
+  with:
+    files: public/audio
+    for: podcast
+```
 
 ## How fast, how right
 
@@ -222,7 +272,7 @@ Measured on files with a known answer: 176 songs, voices in Telugu, Hindi and En
 
 ## What it cannot do
 
-- Hear words or pronunciation. Use speech-to-text for that, and give earmark the transcript.
+- Hear words. Make a transcript with speech-to-text and earmark compares it with your script. Pronunciation it cannot judge.
 - Say whether it is good, natural or right for the story.
 - Know what you meant. Black, silence and a held picture can be on purpose.
 - Repair what is not in the file: a word that is cut off, a picture that froze, the echo of a room.

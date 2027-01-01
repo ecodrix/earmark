@@ -17,7 +17,7 @@ view.py draws, repair.py repairs."""
 import sys, os, re, glob, json, time, types, shutil, subprocess, hashlib, tempfile, threading, importlib.util
 from concurrent.futures import ThreadPoolExecutor
 
-VERSION = "3.3"
+VERSION = "3.4"
 HERE, WIN = os.path.dirname(os.path.realpath(__file__)), os.name == "nt"
 
 
@@ -1203,7 +1203,7 @@ def bundle(to, names=True):
     if os.path.realpath(d) == HERE:
         raise Stop("that is this very folder")
     os.makedirs(d, exist_ok=True)
-    for q in ("__init__.py", "earmark.py", "listen.py", "needs.py", "view.py", "view.html", "repair.py", "build.py", "words.py", "voice.npz", "LICENSES.md") + (("names.npz",) if names else ()):
+    for q in ("__init__.py", "earmark.py", "listen.py", "needs.py", "view.py", "view.html", "repair.py", "build.py", "words.py", "serve.py", "voice.npz", "LICENSES.md") + (("names.npz",) if names else ()):
         shutil.copyfile(os.path.join(HERE, q), os.path.join(d, q))
     if not names and os.path.isfile(os.path.join(d, "names.npz")):
         os.remove(os.path.join(d, "names.npz"))
@@ -1241,6 +1241,8 @@ def selftest():
         bad += [] if {"length", "loudness"} <= set(ids) and not review(click, {"for": "study"})["fix"] else ["the rules: got %s" % ids]
         todo = plan(click, R)
         bad += [] if "level" in [e["do"] for e in todo["edits"]] and "length" in [q["id"] for q in todo["left"]] else ["the repair plan: got %s" % todo]
+        laid = mix(click, None, write=False, settings={"for": "short"})["done"][-1]
+        bad += [] if laid.get("lufs") == -17 and part("words").key("cheyyali") == part("words").key("\u0c1a\u0c46\u0c2f\u0c4d\u0c2f\u0c3e\u0c32\u0c3f") and part("serve").TOOLS else ["the mix and the words: got %s" % laid]
         shutil.rmtree(outdir("review", click), ignore_errors=True)
     for d in (tmp, o1, o2, o3):
         shutil.rmtree(d, ignore_errors=True)

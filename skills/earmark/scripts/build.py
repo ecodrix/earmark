@@ -280,7 +280,7 @@ def told(e, clock):
     """One thing a mix did, in words."""
     span = "%s to %s" % (clock(e.get("from", 0)), clock(e.get("to", 0)))
     return {"bed": lambda: "Music %s, %s%s%s" % ("under the voice" if e["lines"] else "laid in", span, ", turned %s %.0f dB" % ("down" if e["db"] < 0 else "up", abs(e["db"])) if abs(e["db"]) >= .5 else "", ": the voice stands %g dB over it%s" % (e["under"], ", and up to %d where the music is quiet by itself" % round(e["most"]) if e["most"] > e["under"] + 5 else "") if e["lines"] else ": nobody speaks over it"),
-            "dip": lambda: "Music %.0f dB further down, %s: a sentence that would drown" % (-e["db"], span),
+            "dip": lambda: "Music %.0f dB further down, %s: it swells under that sentence" % (-e["db"], span),
             "lift": lambda: "Music %g dB up where nobody speaks: %s" % (e["db"], ", ".join("%s to %s" % (clock(a), clock(b)) for a, b in e["where"][:4]) + (" and %d more" % (len(e["where"]) - 4) if len(e["where"]) > 4 else "")),
             "fade": lambda: "Music fades out, " + span, "loop": lambda: "Music played %d times, one after the other" % e["times"],
             "effect": lambda: "%s at %s, %s" % (e["file"], clock(e["at"]), "as it is" if abs(e["db"]) < .5 else "%.0f dB %s" % (abs(e["db"]), "up" if e["db"] > 0 else "down"))}[e["do"]]()
@@ -292,7 +292,7 @@ def report(E, q):
     dips, rest = [e for e in q["done"] if e["do"] == "dip"], [e for e in q["done"] if e["do"] not in ("dip", "level")]
     lines = [told(e, clock) for e in rest[:1]]
     if len(dips) > 3:
-        lines.append("Music %d to %d dB further down under %d sentences that would drown, first at %s" % (min(-e["db"] for e in dips), max(-e["db"] for e in dips), len(dips), clock(dips[0]["from"])))
+        lines.append("Music %d to %d dB further down under %d sentences where it swells, first at %s" % (min(-e["db"] for e in dips), max(-e["db"] for e in dips), len(dips), clock(dips[0]["from"])))
     else:
         lines += [told(e, clock) for e in dips]
     lines += [told(e, clock) for e in rest[1:]] + [rp.told(e, clock) for e in q["done"] if e["do"] == "level"]
@@ -337,7 +337,7 @@ def shots(E, f, music=None, words=None, settings=None, longest=None, fps=None, s
     for i, (a, b) in enumerate(talk):
         if a < SHORTEST:
             continue
-        t = near(beats, a, -.35, .05)                 # a beat just before the word: the cut sits there. Otherwise two or three frames before the word
+        t = near(beats, a, -min(.6, max(.1, a - (talk[i - 1][1] if i else 0))), .05)            # a beat in the pause before the word: the cut sits there. Otherwise three frames before the word
         cut(t if t is not None else a - .1, 2, "sentence %d begins" % (i + 1), t is not None if len(beats) else None)
     for q in (T.get("moments") or []) + ([T["big"]] if T.get("big") else []):
         if q.get("kind") in ("drop", "lift", "hit", "stop"):

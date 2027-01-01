@@ -66,13 +66,18 @@ earmark tea-ad.mp4 --repair --music music.wav
 <section>
 <h2>Make room for the voice</h2>
 <div class="run">
-<p>Lower the music while somebody speaks and let it come back in the pauses. With the two tracks, ffmpeg does it in one line:</p>
+<p>Lower the music while somebody speaks and let it come back in the pauses. With the two tracks, one command does it: 17 dB under every sentence, lower where the song swells, up in the pauses, out by a fade, and loudness for the purpose.</p>
+{{code sh}}
+earmark mix voice.wav music.wav --for short
+{{end}}
+{{reading mix}}
+<p>With <code>--plan</code> nothing is written and you get the gain of the music as seconds and dB, to draw into your editor. With ffmpeg alone it is a compressor that listens to the voice:</p>
 {{code sh}}
 ffmpeg -i voice.wav -i music.wav -filter_complex \
   "[0:a]asplit[v][key];[1:a][key]sidechaincompress=threshold=0.03:ratio=8:attack=20:release=400[bed];[v][bed]amix=inputs=2:normalize=0:duration=first" \
   mix.wav
 {{end}}
-<p>Then check the mix again. <code>earmark mix.wav --for short --fixes</code> prints only what is still wrong.</p>
+<p>A compressor knows how loud the voice is, not when a sentence begins, so it is late for the first word and pumps between two. Check that mix: <code>earmark mix.wav --for short --fixes</code> prints only what is still wrong.</p>
 </div>
 </section>
 

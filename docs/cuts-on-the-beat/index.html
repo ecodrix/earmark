@@ -66,6 +66,19 @@ PICTURE 10 changes, 10 of them hard cuts, stands still 50% of the time (slides, 
 </section>
 
 <section>
+<h2>No film yet? Plan the cuts from the voice and the music</h2>
+<div class="run">
+<p>A new shot begins where a sentence begins, on the beat in the pause before it. The drop gets a cut, and a long shot is split on a bar.</p>
+<div class="code has-copy"><pre><code>earmark shots voice.wav song.mp3 --words script.srt</code></pre></div>
+<div class="sheet read"><pre><code>SHOTS tea-voice.wav + tea-music.wav  0:12.6  4 shots, 3.1 s on average, 3 of 3 cuts on a beat (104 BPM)
+  1  0:00.0 to 0:02.3   2.3 s  the first shot: "First chai at six"
+  2  0:02.3 to 0:04.6   2.3 s  sentence 2 begins: "By nine every glass is empty"
+  3  0:04.6 to 0:09.2   4.6 s  sentence 3 begins: "So set your alarm"
+  4  0:09.2 to 0:12.6   3.4 s  sentence 4 begins: "Six o'clock Sharp"</code></pre></div>
+</div>
+</section>
+
+<section>
 <h2>A beat grid for your editor or script</h2>
 <div class="run">
 <div class="code has-copy"><pre><code>earmark beats track.wav</code></pre></div>
@@ -97,7 +110,7 @@ PICTURE 10 changes, 10 of them hard cuts, stands still 50% of the time (slides, 
 
 <footer>
 <div>
-<p>earmark 3.3 by <a href="https://ecodrix.com">ECODrIx</a>. Free under the MIT licence.</p>
+<p>earmark 3.4 by <a href="https://ecodrix.com">ECODrIx</a>. Free under the MIT licence.</p>
 <p><a href="https://github.com/ecodrix/earmark">Code</a></p>
 <p><a href="https://github.com/ecodrix/earmark/releases">Releases</a></p>
 <p><a href="https://github.com/ecodrix/earmark/issues">Tell us what it got wrong</a></p>

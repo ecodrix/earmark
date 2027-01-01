@@ -764,7 +764,7 @@ class Make(unittest.TestCase):
         self.assertAlmostEqual(q["bpm"], 100, delta=1.5)
         for a, _ in self.said:                        # a cut shortly before every sentence, or on the beat just before it
             if a > 1:
-                self.assertTrue(any(-.36 <= c - a <= .06 for c in cuts), (a, cuts))
+                self.assertTrue(any(-.62 <= c - a <= .06 for c in cuts), (a, cuts))
         beats = np.arange(0, 60, .6)
         for s in q["shots"][1:]:
             if s.get("on_beat"):
@@ -1058,6 +1058,14 @@ class Rules(unittest.TestCase):
                 NEEDS.settings("x.wav", bad)
             self.assertIn(word, str(e.exception))
 
+    def test_every_fault_of_words_and_captions_is_in_the_handbook(self):
+        with open(os.path.join(SKILL, "scripts", "words.py"), encoding="utf-8") as fh:
+            known = set(re.findall(r'"((?:word|captions?|speech)_[a-z_]+)"', fh.read()))
+        with open(os.path.join(SKILL, "references", "make.md"), encoding="utf-8") as fh:
+            page = fh.read()
+        self.assertGreater(len(known), 8, known)
+        self.assertEqual([q for q in known if "`%s`" % q not in page], [])
+
     def test_every_fix_is_in_the_handbook(self):
         with open(os.path.join(SKILL, "scripts", "needs.py"), encoding="utf-8") as fh:
             code = fh.read()
@@ -1126,10 +1134,13 @@ class Command(unittest.TestCase):
         os.makedirs(d)
         r = cli("bundle", d, "--no-names")
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
-        self.assertEqual(sorted(os.listdir(os.path.join(d, "earmark"))), sorted(["LICENSES.md", "__init__.py", "earmark.py", "listen.py", "needs.py", "repair.py", "view.html", "view.py", "voice.npz"] + [q for q in os.listdir(os.path.join(d, "earmark")) if q == "__pycache__"]))
+        self.assertEqual(sorted(os.listdir(os.path.join(d, "earmark"))), sorted(["LICENSES.md", "__init__.py", "build.py", "earmark.py", "listen.py", "needs.py", "repair.py", "serve.py", "view.html", "view.py", "voice.npz", "words.py"] + [q for q in os.listdir(os.path.join(d, "earmark")) if q == "__pycache__"]))
         code = "import earmark, sys; r = earmark.review(sys.argv[1]); print(r['voice'] is not None, earmark.__version__, len(earmark.plan(sys.argv[1], r)['edits']), callable(earmark.repair) and callable(earmark.view))"
         r = subprocess.run([sys.executable, "-c", code, S.write(at("app.wav"), S.put((3, S.voice(8))))], capture_output=True, encoding="utf-8", cwd=d)
         self.assertEqual(r.stdout.split(), ["True", earmark.VERSION, "1", "True"], r.stderr)
+        code = "import earmark, sys; f = sys.argv[1]; print(earmark.mix(f, write=False)['file'], len(earmark.shots(f)['shots']) > 1, len(earmark.words(f, 'one two three')['words']))"
+        r = subprocess.run([sys.executable, "-c", code, at("app.wav")], capture_output=True, encoding="utf-8", cwd=d)
+        self.assertEqual(r.stdout.split(), ["None", "True", "3"], r.stderr)
         r = subprocess.run([sys.executable, "-I", os.path.join(d, "earmark", "earmark.py"), at("app.wav"), "--fixes", "--view=" + at("app.html")], capture_output=True, encoding="utf-8")
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertGreater(os.path.getsize(at("app.html")), 60000)

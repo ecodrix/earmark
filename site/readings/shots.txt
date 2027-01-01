@@ -1,0 +1,5 @@
+SHOTS tea-voice.wav + tea-music.wav  0:12.6  4 shots, 3.1 s on average, 3 of 3 cuts on a beat (104 BPM)
+  1  0:00.0 to 0:02.3   2.3 s  the first shot: "First chai at six"
+  2  0:02.3 to 0:04.6   2.3 s  sentence 2 begins: "By nine every glass is empty"
+  3  0:04.6 to 0:09.2   4.6 s  sentence 3 begins: "So set your alarm"
+  4  0:09.2 to 0:12.6   3.4 s  sentence 4 begins: "Six o'clock Sharp"
