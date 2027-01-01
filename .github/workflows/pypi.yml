@@ -66,8 +66,13 @@ jobs:
     permissions:
       id-token: write
     steps:
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
       - uses: actions/download-artifact@v8
         with:
           name: dist
           path: dist/
-      - uses: pypa/gh-action-pypi-publish@release/v1
+      # Not the publish action of PyPA: the organisation allows actions by GitHub and only a few others. uv has the login for PyPI built in.
+      - run: python -m pip install -q uv==0.14.0
+      - run: uv publish --trusted-publishing always dist/*
