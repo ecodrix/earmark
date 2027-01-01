@@ -1,0 +1,302 @@
+"""Does earmark say the right thing about files with a known answer? Run: python -m unittest discover tests
+
+Needs numpy and ffmpeg. Every sound is made from formulas in sounds.py. Takes about a minute."""
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+SKILL = os.path.join(ROOT, "skills", "earmark")
+SCRIPT = os.path.join(SKILL, "scripts", "earmark.py")
+sys.path[:0] = [os.path.join(SKILL, "scripts"), os.path.dirname(os.path.abspath(__file__))]
+WORK = tempfile.mkdtemp(prefix="earmark-test-")
+os.environ["EARMARK_DIR"] = os.path.join(WORK, "cache")
+for name in ("EARMARK_LUFS", "EARMARK_HOLD_S", "SENSES_LUFS", "SENSES_HOLD_S", "SENSES_DIR"):
+    os.environ.pop(name, None)
+
+import earmark  # noqa: E402
+import sounds as S  # noqa: E402
+
+NEEDS = earmark.part("needs")
+
+
+def at(name): return os.path.join(WORK, name)
+def ids(R): return [q["id"] for q in R["fix"]]
+
+
+def cli(*a, **env):
+    return subprocess.run([sys.executable, "-I", SCRIPT] + list(a), capture_output=True, encoding="utf-8", env=dict(os.environ, **env))
+
+
+def tearDownModule():
+    shutil.rmtree(WORK, ignore_errors=True)
+
+
+class Hearing(unittest.TestCase):
+    """What is in the file."""
+
+    def test_a_song(self):
+        R = earmark.review(S.write(at("song.wav"), S.tune(30)))
+        self.assertTrue(R["music"])
+        self.assertIsNone(R["voice"])
+        self.assertAlmostEqual(R["pulse"]["bpm"], 100, delta=.5)
+        self.assertEqual(R["chords"]["loop"], "Am | F | C | G")
+        self.assertEqual(R["need"]["for"], "song")
+
+    def test_only_talking_gets_no_tempo_and_no_key(self):
+        R = earmark.review(S.write(at("take.wav"), S.voice(14)))
+        self.assertFalse(R["music"])
+        self.assertIsNone(R["pulse"])
+        self.assertGreater(R["voice"]["share"], .5)
+        self.assertEqual(R["need"]["for"], "take")
+        self.assertIn("only talking, no music", earmark.report(R))
+
+    def test_voice_over_music(self):
+        R = earmark.review(S.write(at("over.wav"), S.voice(30) + S.gain(S.tune(30), -16)))
+        self.assertTrue(R["music"] and R["voice"])
+        self.assertNotIn("plays", R)
+        self.assertAlmostEqual(R["pulse"]["bpm"], 100, delta=1)
+        self.assertNotIn("music_loud", ids(R))
+
+    def test_music_that_crowds_the_voice(self):
+        R = earmark.review(S.write(at("crowd.wav"), S.voice(30) + S.gain(S.tune(30), -2)))
+        self.assertIn("music_loud", ids(R))
+
+    def test_music_in_places(self):
+        """A tune at the start and the end, talk alone in between: the shape of most podcasts."""
+        x = S.put((0, S.tune(12)), (11, S.voice(40)), (48, S.tune(12)))
+        R = earmark.review(S.write(at("places.wav"), x + S.noise(len(x) / S.SR, -75)[:len(x)]))
+        self.assertEqual(len(R["plays"]), 2)
+        self.assertAlmostEqual(R["plays"][0][1], 12, delta=2.5)
+        self.assertAlmostEqual(R["plays"][1][0], 48, delta=2.5)
+        self.assertNotIn("noise", ids(R))
+
+    def test_hum_and_noise_behind_a_voice(self):
+        v = S.voice(14)
+        self.assertIn("hum", ids(earmark.review(S.write(at("hum.wav"), v + S.hum(14, -46)))))
+        self.assertIn("noise", ids(earmark.review(S.write(at("noise.wav"), v + S.noise(14, -34)))))
+
+    def test_a_sound_effect(self):
+        """Half a second of nothing, then a burst of noise that swells for 0.3 s and rings off."""
+        n = S.noise(1.2, -14)
+        n *= [min(i / (.3 * S.SR), 1) * .5 ** max(0, (i / S.SR - .3) / .1) for i in range(len(n))]
+        R = earmark.review(S.write(at("fx.wav"), S.put((.5, n))), {"for": "sound"})
+        self.assertEqual(ids(R), ["late_start"])
+        self.assertAlmostEqual(R["effect"]["hits_at"], .8, delta=.06)
+
+    def test_nothing_to_hear(self):
+        self.assertIn("no_sound", ids(earmark.review(S.write(at("silent.wav"), S.still(5)))))
+
+
+class Faults(unittest.TestCase):
+    """What is wrong with it."""
+
+    def test_sound_on_one_side(self):
+        v = S.voice(10)
+        R = earmark.review(S.write(at("left.wav"), v, v * 0))
+        self.assertIn("one_side", ids(R))
+        self.assertEqual(R["one_side"], "left")
+
+    def test_sides_that_cancel(self):
+        v = S.voice(10)
+        self.assertIn("cancels", ids(earmark.review(S.write(at("phase.wav"), v, -v))))
+
+    def test_speech_that_runs_into_the_end(self):
+        v = S.voice(14)
+        whole = earmark.review(S.write(at("whole.wav"), S.put((0, v), (14, S.still(.5)))))
+        a, b = max(whole["voice"]["phrases"], key=lambda p: p[1] - p[0])
+        self.assertNotIn("cut_off", ids(whole))
+        self.assertIn("cut_off", ids(earmark.review(S.write(at("stopped.wav"), v[:int((a + .6 * (b - a)) * S.SR)]))))
+
+    def test_late_start_silent_end_and_dead_air(self):
+        x = S.put((3, S.voice(8)), (14, S.voice(8, seed=2)), (26, S.still(1)))
+        R = earmark.review(S.write(at("gaps.wav"), x))
+        self.assertEqual(ids(R), ["dead_air", "late_start", "silent_end"])
+        self.assertAlmostEqual(R["fix"][1]["cut_s"], 3.1, delta=.3)
+
+    def test_waves_before_the_first_word_are_not_silence(self):
+        v = S.voice(8)
+        room = S.put((0, S.noise(12, -75)), (4, v))
+        waves = S.put((0, S.noise(4, -32)), (4, v), (12, S.still(.01)))
+        self.assertIn("late_start", ids(earmark.review(S.write(at("room.wav"), room))))
+        self.assertNotIn("late_start", ids(earmark.review(S.write(at("waves.wav"), waves))))
+
+    def test_two_people_at_two_levels(self):
+        who = [S.voice(4, f0, seed) for seed, f0 in enumerate((110, 210) * 6)]
+        x = S.put(*[(4.2 * i, S.gain(v, -9 * (i % 2))) for i, v in enumerate(who)])
+        self.assertIn("two_levels", ids(earmark.review(S.write(at("two.wav"), x))))
+        y = S.put(*[(4.2 * i, v) for i, v in enumerate(who)])
+        self.assertNotIn("two_levels", ids(earmark.review(S.write(at("one.wav"), y))))
+
+    def test_a_loop(self):
+        bars = S.tune(4 * 2.4)
+        self.assertEqual(ids(earmark.review(S.write(at("loop.wav"), bars), {"for": "loop"})), [])
+        R = earmark.review(S.write(at("badloop.wav"), S.tune(4 * 2.4 + .7)), {"for": "loop"})
+        self.assertIn("join", ids(R))
+        self.assertAlmostEqual(next(q for q in R["fix"] if q["id"] == "join")["cut_to_s"], 9.6, delta=.05)
+
+
+class Pictures(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.song = S.write(at("bed.wav"), S.tune(12))
+        cls.cuts = [2.4, 4.8, 7.2, 9.6]
+        cls.film = S.film(earmark.tool("ffmpeg"), at("film.mp4"), cls.song, cls.cuts, 12)
+
+    def test_cuts_are_found_and_meet_the_beat(self):
+        R = earmark.review(self.film)
+        self.assertEqual(R["picture"]["hard"], 4)
+        self.assertEqual(R["picture"]["feels_on_beat"], "4/4")
+        self.assertEqual(R["picture"]["frame"], "360x640")
+        self.assertEqual(R["need"]["for"], "short")
+
+    def test_black_and_a_wrong_frame(self):
+        R = earmark.review(S.film(earmark.tool("ffmpeg"), at("black.mp4"), self.song, self.cuts, 12, black=(6, 7)), {"frame": "1080x1920", "length": 10})
+        self.assertTrue({"black", "frame", "length"} <= set(ids(R)), ids(R))
+
+    def test_a_picture_that_stands_still(self):
+        ff = earmark.tool("ffmpeg")
+        self.assertIn("still", ids(earmark.review(S.film(ff, at("still.mp4"), self.song, [2.4], 12, still_from=7))))
+        R = earmark.review(S.film(ff, at("cover.mp4"), self.song, [], 12, still_from=.5))           # still nearly all the time: a cover picture, not a fault
+        self.assertNotIn("still", ids(R))
+        self.assertIn("slides, a screen or a cover", earmark.report(R))
+
+    def test_reading_the_file_without_ffprobe_gives_the_same(self):
+        for f in (self.film, self.song):
+            self.assertEqual({k: v for k, v in earmark.probe(f).items() if k != "fps"}, {k: v for k, v in earmark.probe_with_ffmpeg(f).items() if k != "fps"})
+
+
+class Rules(unittest.TestCase):
+    """What the file is for, and what a project says about it. No sound needed."""
+
+    def base(self, **more):
+        return dict(dict(dur=60.0, music=True, voice=None, note=None, sections=[], moments=[], edges=[0, 60], sound={"lufs": -16.0, "true_peak_db": -2.0, "silences": []}), **more)
+
+    def rule(self, R, **own):
+        return ids(NEEDS.judge(R, NEEDS.settings("x.wav", own)))
+
+    def test_loudness_depends_on_the_purpose(self):
+        for purpose, good, bad in (("short", -14, -18), ("podcast", -16, -12), ("tv", -23, -20), ("tv-us", -24, -20)):
+            self.assertEqual(self.rule(self.base(sound={"lufs": good, "true_peak_db": -3, "silences": []}), **{"for": purpose}), [], purpose)
+            self.assertEqual(self.rule(self.base(sound={"lufs": bad, "true_peak_db": -3, "silences": []}), **{"for": purpose}), ["loudness"], purpose)
+        self.assertEqual(self.rule(self.base(sound={"lufs": -30, "true_peak_db": -3, "silences": []}), **{"for": "song"}), [])
+
+    def test_audiobook_numbers(self):
+        s = {"lufs": -20, "true_peak_db": -3.5, "silences": [], "rms_db": -20.0, "floor_db": -65.0}
+        self.assertEqual(self.rule(self.base(music=False, sound=s), **{"for": "audiobook"}), [])
+        self.assertEqual(self.rule(self.base(music=False, sound=dict(s, rms_db=-26.0, floor_db=-50.0, true_peak_db=-1.0)), **{"for": "audiobook"}), ["peak", "noise", "loudness"])
+
+    def test_study_repairs_nothing(self):
+        self.assertEqual(self.rule(self.base(sound={"lufs": -3, "true_peak_db": 2, "silences": [[5, 15]]}), **{"for": "study"}), [])
+
+    def test_a_project_can_change_and_ignore_rules(self):
+        R = self.base(sound={"lufs": -14, "true_peak_db": .5, "silences": [[20, 22]]})
+        self.assertEqual(self.rule(R, **{"for": "short"}), ["peak", "dead_air"])
+        self.assertEqual(self.rule(R, **{"for": "short", "pause": 3}), ["peak"])
+        self.assertEqual(self.rule(R, **{"for": "short", "ignore": ["peak", "dead_air"]}), [])
+        self.assertEqual(self.rule(R, **{"for": "short", "peak": None, "pause": None, "loudness": -20}), ["loudness"])
+
+    def test_settings_are_found_above_the_file(self):
+        d = os.path.join(WORK, "project", "out", "deep")
+        os.makedirs(d)
+        with open(os.path.join(WORK, "project", "earmark.json"), "w") as fh:
+            json.dump({"for": "interview", "loudness": [-18, -15], "_note": "ours"}, fh)
+        own = NEEDS.settings(os.path.join(d, "x.wav"))
+        self.assertEqual((own["for"], own["loudness"]), ("podcast", [-18, -16.5, -15]))
+        self.assertEqual(NEEDS.settings(os.path.join(d, "x.wav"), **{"for": "tv"})["for"], "tv")    # the command line wins
+
+    def test_mistakes_in_settings_are_named(self):
+        for bad, word in (({"loudnes": -14}, "loudnes"), ({"pause": "long"}, "pause"), ({"for": "poem"}, "poem"), ({"length": [1, 2, 3]}, "length")):
+            with self.assertRaises(earmark.Stop) as e:
+                NEEDS.settings("x.wav", bad)
+            self.assertIn(word, str(e.exception))
+
+    def test_every_fix_is_in_the_handbook(self):
+        with open(os.path.join(SKILL, "scripts", "needs.py"), encoding="utf-8") as fh:
+            code = fh.read()
+        import re
+        known = set(re.findall(r'(?:add|spots)\("([a-z_]+)"', code)) | {"odd_one"}
+        with open(os.path.join(SKILL, "references", "purposes.md"), encoding="utf-8") as fh:
+            page = fh.read()
+        self.assertEqual([k for k in sorted(known) if "`%s`" % k not in page], [])
+        self.assertEqual([k for k in NEEDS.KINDS if "`%s`" % k not in page], [])
+        self.assertEqual([k for k in NEEDS.BASE if k != "leave" and "`%s`" % k not in page], [])
+
+
+class Command(unittest.TestCase):
+    """The program as people and apps call it."""
+
+    def test_selftest(self):
+        r = cli("selftest")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("selftest ok v" + earmark.VERSION, r.stdout)
+
+    def test_json_and_strict(self):
+        f = S.write(at("quiet.wav"), S.gain(S.voice(10), 0), S.voice(10) * 0)
+        r = cli(f, "--json", "--for", "take")
+        self.assertEqual(json.loads(r.stdout)["fix"][0]["id"], "one_side")
+        self.assertEqual((r.returncode, cli(f, "--strict").returncode, cli(f, "--strict", "--ignore", "one_side,late_start,silent_end").returncode), (0, 3, 0))
+
+    def test_many_files(self):
+        d = at("takes")
+        os.makedirs(d)
+        for i in range(4):
+            S.write(os.path.join(d, "line-%d.wav" % i), S.put((0, S.gain(S.voice(7, seed=i), -9 if i == 2 else 0)), (7, S.still(.3))))
+        r = cli(d)
+        self.assertIn("4 files, 1 to work on", r.stdout)
+        self.assertIn("QUIETER THAN THE OTHER FILES", r.stdout)
+        rows = [json.loads(q) for q in cli(d, "--json").stdout.splitlines()]
+        self.assertEqual([[q["id"] for q in R["fix"]] for R in rows], [[], [], ["odd_one"], []])
+
+    def test_errors_are_sentences(self):
+        for a, word in ((["nowhere.wav"], "not found"), ([SCRIPT], "not a sound or video file"), ([at("x"), "--for"], "wants a value"), ([SCRIPT, "--ss", "soon"], "minutes:seconds"), ([os.path.join(ROOT, "docs", "map.png")], "still picture")):
+            r = cli(*a)
+            self.assertEqual(r.returncode, 1)
+            self.assertIn(word, r.stderr)
+            self.assertNotIn("Traceback", r.stderr)
+
+    def test_the_single_measurements_keep_their_keys(self):
+        """Programs read these. A key may be added, none may go."""
+        song, take = S.write(at("k1.wav"), S.tune(10)), S.write(at("k2.wav"), S.voice(10))
+        with open(at("k.srt"), "w") as fh:
+            fh.write("1\n00:00:00,200 --> 00:00:02,000\none\n\n2\n00:00:03,000 --> 00:00:05,000\ntwo\n\n3\n00:00:06,000 --> 00:00:08,000\nthree\n")
+        for a, keys in ((("check", song), "file dur audio flags hear_at image"), (("ab", take, song), "a b b_minus_a flags"), (("captions", take, at("k.srt")), "cues speech_segments dur noise_floor_db silence_under_db last_cue_end cues_over_silence "
+                        "speech_without_caption cue_lag_median_ms flags"), (("beats", song), "bpm pulse period first strength duration cuts soft_cuts")):
+            r = cli(*a)
+            self.assertEqual(r.returncode, 0, r.stderr)
+            self.assertEqual([k for k in keys.split() if k not in json.loads(r.stdout)], [], a[0])
+
+    def test_a_copy_inside_an_app_works_alone(self):
+        d = at("app")
+        os.makedirs(d)
+        r = cli("bundle", d, "--no-names")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertEqual(sorted(os.listdir(os.path.join(d, "earmark"))), sorted(["LICENSES.md", "__init__.py", "earmark.py", "listen.py", "needs.py", "voice.npz"] + [q for q in os.listdir(os.path.join(d, "earmark")) if q == "__pycache__"]))
+        r = subprocess.run([sys.executable, "-c", "import earmark, sys; r = earmark.review(sys.argv[1]); print(r['voice'] is not None, earmark.__version__)", S.write(at("app.wav"), S.voice(8))],
+                           capture_output=True, encoding="utf-8", cwd=d)
+        self.assertEqual(r.stdout.split(), ["True", earmark.VERSION], r.stderr)
+
+
+class Repository(unittest.TestCase):
+    def test_one_version_everywhere(self):
+        with open(os.path.join(ROOT, ".claude-plugin", "plugin.json"), encoding="utf-8") as fh:
+            self.assertEqual(json.load(fh)["version"], earmark.VERSION)
+        with open(os.path.join(ROOT, "CHANGELOG.md"), encoding="utf-8") as fh:
+            self.assertIn("## " + earmark.VERSION, fh.read())
+
+    def test_the_skill_page_is_short_and_points_at_real_files(self):
+        import re
+        with open(os.path.join(SKILL, "SKILL.md"), encoding="utf-8") as fh:
+            page = fh.read()
+        self.assertLess(len(page), 8000)
+        self.assertLessEqual(len(re.search(r'description: "(.*?)"\n', page).group(1)), 1024)
+        for p in re.findall(r"`(references/[\w.]+)`", page):
+            self.assertTrue(os.path.isfile(os.path.join(SKILL, p)), p)
+
+
+if __name__ == "__main__":
+    unittest.main()

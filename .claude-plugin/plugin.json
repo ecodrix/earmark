@@ -1,0 +1,13 @@
+{
+  "name": "earmark",
+  "displayName": "Earmark",
+  "version": "3.0",
+  "description": "Ears and eyes for audio and video: what to repair and when, the music told as a story, voice against music, cuts against beats. Adapts to the purpose of the file. Runs on your machine, nothing uploaded.",
+  "author": {
+    "name": "ECODrIx",
+    "url": "https://ecodrix.com"
+  },
+  "homepage": "https://github.com/ecodrix/earmark",
+  "repository": "https://github.com/ecodrix/earmark",
+  "keywords": ["audio", "video", "music", "podcast", "loudness", "beat", "quality-check", "ffmpeg"]
+}

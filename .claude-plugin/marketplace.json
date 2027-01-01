@@ -1,0 +1,16 @@
+{
+  "name": "ecodrix-earmark",
+  "description": "Earmark by ECODrIx: ears and eyes for audio and video files",
+  "owner": {
+    "name": "ECODrIx",
+    "url": "https://ecodrix.com"
+  },
+  "plugins": [
+    {
+      "name": "earmark",
+      "source": "./",
+      "description": "Says what to repair in a sound or video file and when, and tells the music as a story. Local ffmpeg and numpy.",
+      "category": "media"
+    }
+  ]
+}

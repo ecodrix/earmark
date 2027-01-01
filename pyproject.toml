@@ -1,0 +1,32 @@
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "earmark"
+dynamic = ["version"]
+description = "Ears and eyes for audio and video files: what to repair and when, and the music told as a story"
+readme = "README.md"
+requires-python = ">=3.8"
+dependencies = ["numpy>=1.24"]
+keywords = ["audio", "video", "music", "podcast", "loudness", "beat", "quality-check"]
+classifiers = ["Private :: Do Not Upload"]
+
+[project.optional-dependencies]
+ffmpeg = ["imageio-ffmpeg>=0.4.9"]
+
+[project.urls]
+Homepage = "https://github.com/ecodrix/earmark"
+
+[project.scripts]
+earmark = "earmark:command"
+
+[tool.setuptools]
+packages = ["earmark"]
+package-dir = { earmark = "skills/earmark/scripts" }
+
+[tool.setuptools.package-data]
+earmark = ["*.npz", "LICENSES.md"]
+
+[tool.setuptools.dynamic]
+version = { attr = "earmark.earmark.VERSION" }
