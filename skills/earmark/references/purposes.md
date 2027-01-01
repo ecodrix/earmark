@@ -94,3 +94,7 @@ With `--json` every entry of `fix` has `id`, `at` (second, or null), `what`, `do
 | `quiet` | Too quiet to use | |
 | `loudness` | Outside the range | `gain_db` |
 | `odd_one` | With several files: this one is louder or quieter than the others | `gain_db` |
+
+When words are known, each fix with a place also holds `said`, the words spoken there, or `between`, the words before and after a hole. They come from captions or a transcript: `NAME.srt`, `NAME.vtt`, `NAME.json`, `NAME.words.json` or `captions.srt` next to the file are taken by themselves when their times fit, any other with `--words FILE`. Any JSON with a start, an end and a text for each word or line will do, whichever speech-to-text program wrote it.
+
+`dead_air` and a stop in the music: silence of up to half a bar under a voice, or a whole bar without one, counts as an effect. What lasts longer is a hole.

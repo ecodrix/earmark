@@ -3,17 +3,20 @@
 
   earmark.py FILE                   one review: what to repair first, then what is in it
   earmark.py FILE --for podcast     with the rules for that purpose: short, video, podcast, audiobook, tv, tv-us, song, take, loop, sound, study
+  earmark.py NEW --since OLD        what a repair did
+  earmark.py FILE --view            the same as a page that looks and works like video editing software
   earmark.py FOLDER or FILES        one line per file, and which one stands out
   earmark.py check | ab | captions | beats ...     single measurements as one line of JSON
   earmark.py selftest | setup | bundle DIR
 
 From Python: r = earmark.review("x.mp4", {"for": "short"}); print(earmark.report(r))
 
-Needs ffmpeg and numpy. Works without network, nothing leaves the machine. listen.py is the ear, needs.py holds the rules, both next to this file."""
-import sys, os, re, glob, json, time, shutil, subprocess, hashlib, tempfile, threading, importlib.util
+Needs ffmpeg and numpy. Works without network, nothing leaves the machine. Next to this file: listen.py is the ear, needs.py holds the rules,
+view.py draws."""
+import sys, os, re, glob, json, time, types, shutil, subprocess, hashlib, tempfile, threading, importlib.util
 from concurrent.futures import ThreadPoolExecutor
 
-VERSION = "3.1"
+VERSION = "3.2"
 HERE, WIN = os.path.dirname(os.path.realpath(__file__)), os.name == "nt"
 
 
@@ -627,11 +630,8 @@ def captions(media, sub):
     floor = 20 * np.log10(float(np.percentile(pk, 5)) + 1e-9)
     noise = int(round(min(-30, max(-40, floor + 6))))
     _, sil = loudness(media, p["dur"], noise)
-    pat = r"(?:(\d+):)?(\d\d):(\d\d)[,.](\d{3})\s*-->\s*(?:(\d+):)?(\d\d):(\d\d)[,.](\d{3})"
-
-    def sec(h, m, s, ms):
-        return int(h or 0) * 3600 + int(m) * 60 + int(s) + int(ms) / 1000
-    cues = [(sec(*m[:4]), sec(*m[4:])) for m in re.findall(pat, open(sub, encoding="utf-8-sig").read())]
+    with open(sub, encoding="utf-8-sig", errors="replace") as fh:
+        cues = [(a, b) for a, b, _ in cues_of(fh.read())]
     edges = [0.0] + [v for s in sorted(sil) for v in s] + [p["dur"]]
     speech = [(a, b) for a, b in zip(edges[0::2], edges[1::2]) if b - a > 0.15]
     quiet = [round(s, 2) for s, e in cues
@@ -654,6 +654,70 @@ def captions(media, sub):
                  ([f"captions {abs(med)} ms {'late' if med > 0 else 'early'} overall"] if med is not None and abs(med) > 150 else []) + \
                  (["cues run past the media end"] if cues and cues[-1][1] > p["dur"] + 0.2 else [])
     return d, od
+
+
+def cues_of(text):
+    """The lines of SRT or VTT captions: [[from, to, text], ...]"""
+    sec = lambda h, m, s, ms: int(h or 0) * 3600 + int(m) * 60 + int(s) + int(ms) / 1000
+    at, out = list(re.finditer(r"(?:(\d+):)?(\d\d):(\d\d)[,.](\d{3})\s*-->\s*(?:(\d+):)?(\d\d):(\d\d)[,.](\d{3})[^\n]*", text)), []
+    for m, after in zip(at, at[1:] + [None]):
+        body = text[m.end():after.start() if after else len(text)].strip("\n").split("\n\n")[0]                # up to the empty line: the number of the next one is no text
+        out.append([sec(*m.groups()[:4]), sec(*m.groups()[4:]), " ".join(re.sub(r"<[^>]*>|\{[^}]*\}", "", body).split())])
+    return out
+
+
+def timed(o):
+    """Every text with a start and an end in the JSON of a speech-to-text program, whichever wrote it. Single words where there are any, else lines."""
+    if isinstance(o, list):
+        return [r for q in o for r in timed(q)]
+    if not isinstance(o, dict):
+        return []
+    inner = max((timed(q) for q in o.values() if isinstance(q, (list, dict))), key=len, default=[])
+    if inner:
+        return inner
+    low = {re.sub(r"[^a-z]", "", k.lower()): v for k, v in o.items()}
+
+    def second(*names):
+        for n in names:
+            for k, by in ((n, 1), (n + "s", 1), (n + "time", 1), (n + "ms", 1000)):
+                try:
+                    return float(str(low[k]).rstrip("s")) / by
+                except (KeyError, ValueError):
+                    pass
+    a, b, w = second("start", "from", "begin", "offset"), second("end", "to", "stop"), next((low[k] for k in ("punctuatedword", "word", "text", "value", "content") if isinstance(low.get(k), str)), "")
+    return [[a, b, w.strip()]] if a is not None and b is not None and w.strip() else []
+
+
+def transcript(f, dur, given=None, talk=()):
+    """What is said, word by word: [[from, to, word], ...]. From the file given, or from captions lying next to the film under its name or as
+    captions.srt, when their times fit this film. Nothing found is no fault."""
+    stem, here = os.path.splitext(f)[0], os.path.dirname(f)
+    for p in [given] if given else [stem + q for q in (".words.json", ".srt", ".vtt", ".json")] + [os.path.join(here, q) for q in ("captions.srt", "captions.vtt", "subtitles.srt")]:
+        if not os.path.isfile(p):
+            if given:
+                raise Stop("not found: " + p)
+            continue
+        try:
+            with open(p, encoding="utf-8-sig", errors="replace") as fh:
+                rows = timed(json.load(fh)) if p.lower().endswith(".json") else cues_of(fh.read())
+        except ValueError:
+            rows = []
+        rows = sorted(r for r in rows if r[2] and r[1] >= r[0])
+        if rows and rows[-1][1] > 3 * dur + 5:        # some programs count in thousandths without saying so
+            rows = [[a / 1000, b / 1000, w] for a, b, w in rows]
+        over = sum(max(0, min(b, d) - max(a, c)) for a, b, _ in rows for c, d in talk if d > a and c < b)
+        fits = rows and rows[-1][1] <= dur + 2 and (not talk or over >= .4 * min(sum(b - a for a, b, _ in rows), sum(d - c for c, d in talk)))
+        if given and not fits:
+            raise Stop("no words in %s that fit this file: SRT, VTT, or JSON with a start, an end and a text for each word or line" % os.path.basename(p))
+        if fits:
+            out = []
+            for a, b, line in rows:                   # a line becomes words, each as long as it is written
+                parts, n, k = line.split(), len(line) + 1, 0
+                for w in parts:
+                    out.append([round(a + (b - a) * k / n, 3), round(a + (b - a) * (k + len(w)) / n, 3), w])
+                    k += len(w) + 1
+            return out
+    return []
 
 
 def beats(music, vid=None):
@@ -834,8 +898,9 @@ def measure(f, ss=None, t=None, song=False, voice=False, fresh=False, every=Fals
         return dict(json.load(fh), file=os.path.basename(f))
 
 
-def review(f, settings=None, ss=None, t=None, song=False, voice=False, land=None, want=None, fresh=False, every=False):
+def review(f, settings=None, ss=None, t=None, song=False, voice=False, land=None, want=None, fresh=False, every=False, words=None, since=None):
     """One file against the rules for its purpose. settings: a dict or a path to an earmark.json; without it the nearest earmark.json counts.
+    words: captions or a transcript, otherwise those lying next to the file. since: an older version of the file, to see what a repair did.
     Returns everything measured, plus fix (what to repair, worst first), your_ear (where a person has to listen) and need (the rules used)."""
     if not os.path.isfile(f):
         raise Stop("not found: " + f)
@@ -847,7 +912,11 @@ def review(f, settings=None, ss=None, t=None, song=False, voice=False, land=None
             R = measure(f, ss, t, True, False, fresh, every)
         elif kind in ("take", "podcast", "audiobook") and R.get("singer"):
             R = measure(f, ss, t, False, True, fresh, every)
+    if R.get("voice") and not ss:                     # a window has times of its own
+        R["_words"] = transcript(f, R["dur"], words, R["voice"]["phrases"])
     needs.judge(R, own)
+    if since:
+        needs.compare(R, review(since, dict(own, **{"for": R["need"]["for"]}), ss, t, song, voice, every=every))
     if R["music"] and not R.get("unread"):
         if land is not None:
             R["land"] = m.land(R, float(land))
@@ -856,6 +925,21 @@ def review(f, settings=None, ss=None, t=None, song=False, voice=False, land=None
     elif land is not None or want:
         R["want"] = ["Brief: no music here that can be read, so nothing to compare or to land"]
     return R
+
+
+def view(f, R, to=True, since=None, opt=None):
+    """The reading as a page that looks and works like video editing software. to: a page to write, a folder ending in a slash, or True for a
+    place among the other results. R comes from review(). Returns the path."""
+    if to is True:
+        to = os.path.join(outdir("view", f, *([since] if since else [])), re.sub(r"[^\w.-]+", "-", os.path.splitext(os.path.basename(f))[0])[:60] + "-view.html")
+    part("listen").FFMPEG = ffmpeg()
+    return part("view").make(types.SimpleNamespace(**globals()), ([(since, R["_old"])] if since else []) + [(f, R)], to, opt)
+
+
+def close(f, R, opt=None):
+    """One picture with the frames and the waves around every fault, for whoever reads pictures but plays no film. Returns the path or None."""
+    part("listen").FFMPEG = ffmpeg()
+    return part("view").close(types.SimpleNamespace(**globals()), f, R, os.path.join(outdir("close", f), "close.png"), opt)
 
 
 def report(R, full=False, fixes=False):
@@ -947,7 +1031,7 @@ def bundle(to, names=True):
     if os.path.realpath(d) == HERE:
         raise Stop("that is this very folder")
     os.makedirs(d, exist_ok=True)
-    for q in ("__init__.py", "earmark.py", "listen.py", "needs.py", "voice.npz", "LICENSES.md") + (("names.npz",) if names else ()):
+    for q in ("__init__.py", "earmark.py", "listen.py", "needs.py", "view.py", "view.html", "voice.npz", "LICENSES.md") + (("names.npz",) if names else ()):
         shutil.copyfile(os.path.join(HERE, q), os.path.join(d, q))
     if not names and os.path.isfile(os.path.join(d, "names.npz")):
         os.remove(os.path.join(d, "names.npz"))
@@ -991,6 +1075,7 @@ def selftest():
 
 
 USAGE = """usage: earmark.py FILE or FOLDER ... [--for PURPOSE] [--config FILE or JSON] [--ignore id,id] [--full | --fixes | --json] [--strict] [--fresh]
+                  [--close] [--view | --view=PAGE.html | --view=FOLDER/] [--since OLDER_FILE] [--words CAPTIONS.srt or TRANSCRIPT.json]
                   [--ss S --t SECONDS] [--land SECOND] [--want bpm=92,key=Am,hit=12.4,end=30] [--song | --voice] [--every-frame]
        earmark.py check FILE [--ss S --t SECONDS] | ab PLAIN SHAPED | captions VOICE_TRACK SUBS.srt | beats MUSIC [VIDEO]
        earmark.py selftest | setup | bundle DIR [--no-names] | purposes
@@ -1012,7 +1097,9 @@ def main():
     a, opt, i = [], {}, 1
     while i < len(sys.argv):
         k, eq, v = sys.argv[i].partition("=")
-        if k in ("--ss", "--t", "--land", "--want", "--for", "--config", "--ignore"):
+        if k == "--view":
+            opt["view"] = v or True
+        elif k in ("--ss", "--t", "--land", "--want", "--for", "--config", "--ignore", "--since", "--words"):
             if not eq:
                 i += 1
                 if i >= len(sys.argv):
@@ -1022,7 +1109,7 @@ def main():
         else:
             a.append(sys.argv[i])
         i += 1
-    flag = {k: k in a for k in ("--fresh", "--json", "--song", "--voice", "--full", "--strict", "--no-names", "--every-frame", "--fixes")}
+    flag = {k: k in a for k in ("--fresh", "--json", "--song", "--voice", "--full", "--strict", "--no-names", "--every-frame", "--fixes", "--close")}
     a, fresh = [x for x in a if x not in flag], flag["--fresh"]
     if {"--version", "-v"} & set(a):
         print("earmark " + VERSION)
@@ -1054,11 +1141,20 @@ def main():
                 raise Stop("not found: " + f)
         if not files:
             raise Stop("no sound or video files in " + ", ".join(a))
+        for k in ("view", "since", "words"):
+            if k in opt and len(files) != 1:
+                raise Stop("--%s wants one file, not %d" % (k, len(files)))
+        if "since" in opt and not os.path.isfile(opt["since"]):
+            raise Stop("not found: " + opt["since"])
         how = dict(ss=opt.get("ss"), t=opt.get("t"), song=flag["--song"], voice=flag["--voice"], every=flag["--every-frame"])
-        go = lambda f: review(f, needs.settings(f, opt.get("config"), **{k: opt.get(k) for k in ("for", "ignore")}), land=opt.get("land"), want=opt.get("want"), fresh=fresh and len(files) == 1, **how)
+        go = lambda f: review(f, needs.settings(f, opt.get("config"), **{k: opt.get(k) for k in ("for", "ignore")}), land=opt.get("land"), want=opt.get("want"), fresh=fresh and len(files) == 1, words=opt.get("words"), since=opt.get("since"), **how)
         if len(files) == 1:
             R = go(files[0])
-            print(json.dumps(R, separators=(",", ":"), default=float) if flag["--json"] else report(R, flag["--full"], flag["--fixes"]))
+            if "view" in opt:
+                R["view"] = view(files[0], R, opt["view"], opt.get("since"), how)
+            if flag["--close"]:
+                R["close"] = close(files[0], R, how)
+            print(json.dumps({k: q for k, q in R.items() if k not in ("_words", "_old")}, separators=(",", ":"), default=float) if flag["--json"] else report(R, flag["--full"], flag["--fixes"]) + "".join("\n%s %s" % (k.upper(), R[k]) for k in ("close", "view") if R.get(k)))
             bad = len(R["fix"])
         else:
             for f in files if fresh else ():

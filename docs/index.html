@@ -14,7 +14,7 @@
 <meta property="og:image" content="https://ecodrix.github.io/earmark/og.png">
 <meta property="og:image:width" content="1280">
 <meta property="og:image:height" content="640">
-<meta property="og:image:alt" content="A waveform with four red flags on the seconds where something is wrong">
+<meta property="og:image:alt" content="Tracks of a film with red flags on the four seconds where something is wrong">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#ffd84a" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#1d2560" media="(prefers-color-scheme: dark)">
@@ -23,7 +23,7 @@
 <link rel="preload" href="fonts/text.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="style.css">
 <script src="page.js" type="module"></script>
-<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"SoftwareApplication","@id":"https://ecodrix.github.io/earmark/#earmark","name":"earmark","description":"Free, open-source checker for audio and video files. Finds dead air, music over the voice, wrong loudness, hum and black frames, and names the second. Offline.","url":"https://ecodrix.github.io/earmark/","applicationCategory":"MultimediaApplication","operatingSystem":"Windows, macOS, Linux","softwareVersion":"3.1","license":"https://opensource.org/license/mit","isAccessibleForFree":true,"offers":{"@type":"Offer","price":0,"priceCurrency":"USD"},"downloadUrl":"https://github.com/ecodrix/earmark/releases","sameAs":["https://github.com/ecodrix/earmark"],"author":{"@type":"Organization","name":"ECODrIx","url":"https://ecodrix.com"}}]}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"SoftwareApplication","@id":"https://ecodrix.github.io/earmark/#earmark","name":"earmark","description":"Free, open-source checker for audio and video files. Finds dead air, music over the voice, wrong loudness, hum and black frames, and names the second. Offline.","url":"https://ecodrix.github.io/earmark/","applicationCategory":"MultimediaApplication","operatingSystem":"Windows, macOS, Linux","softwareVersion":"3.2","license":"https://opensource.org/license/mit","isAccessibleForFree":true,"offers":{"@type":"Offer","price":0,"priceCurrency":"USD"},"downloadUrl":"https://github.com/ecodrix/earmark/releases","sameAs":["https://github.com/ecodrix/earmark"],"author":{"@type":"Organization","name":"ECODrIx","url":"https://ecodrix.com"}}]}</script>
 </head>
 <body>
 <a class="skip" href="#text">Skip to the text</a>
@@ -75,6 +75,17 @@
 </header>
 <main id="text">
 
+<section id="view">
+<h2>Open your file like in an editor</h2>
+<div class="run">
+<p>Add <code>--view</code> and the reading opens as a page: the film on top, below it picture, voice, music and beat as tracks, and a flag on every fault. Press a flag to hear it. After the repair, one switch shows before and after on the same tracks.</p>
+<div class="code has-copy"><pre><code>earmark tea-ad.mp4 --view</code></pre></div>
+<p>It is one file, it works offline, and it stays on your computer until you send it to somebody.</p>
+<p class="do"><a class="button" href="view/">Try it on a film with four mistakes</a></p>
+</div>
+<a class="wide" href="view/"><picture><source media="(max-width: 40rem)" srcset="view/editor-phone.webp" width="975" height="1703"><img src="view/editor.webp" width="2160" height="1215" loading="lazy" decoding="async" alt="The view of a tea ad: the film on top, tracks for picture, voice, music and beat below it, red flags on four faults and a list of what to repair"></picture></a>
+</section>
+
 <section>
 <h2>What it prints</h2>
 <div class="run">
@@ -107,8 +118,10 @@ NOT JUDGED words and pronunciation, how natural the voice is, whether the music 
 <h2>Ears for a coding agent</h2>
 <div class="run">
 <p>Claude Code reads text and pictures, not sound. Ask it about an MP3 and it has to guess. With earmark installed it runs the check by itself whenever it makes or changes a sound or video file, and repairs what it finds before you get the file. <a href="can-claude-listen-to-audio/">What works for Claude and audio, and what does not</a></p>
+<p>With <code>--close</code> it gets one picture of every fault: what is on the screen before, in and after it, and how voice and music stand there. With <code>--since</code> it checks its own work: what is repaired, what is left, what is new.</p>
 <p>The same skill works in Codex, Cursor and every other agent that reads skills. An app can call it too: every fault comes as JSON with an id, a second and the numbers for a repair.</p>
 </div>
+<figure class="wide"><img src="close.png" width="1400" height="734" loading="lazy" decoding="async" alt="Four rows, one per fault of the tea ad. Each has four film frames around the fault and the waves of voice and music with the bad stretch in red"><figcaption>What an agent sees with <code>--close</code></figcaption></figure>
 </section>
 
 <section>
@@ -214,7 +227,7 @@ earmark selftest</code></pre></div>
 
 <footer>
 <div>
-<p>earmark 3.1 by <a href="https://ecodrix.com">ECODrIx</a>. Free under the MIT licence.</p>
+<p>earmark 3.2 by <a href="https://ecodrix.com">ECODrIx</a>. Free under the MIT licence.</p>
 <p><a href="https://github.com/ecodrix/earmark">Code</a></p>
 <p><a href="https://github.com/ecodrix/earmark/releases">Releases</a></p>
 <p><a href="https://github.com/ecodrix/earmark/issues">Tell us what it got wrong</a></p>

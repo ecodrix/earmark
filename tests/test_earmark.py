@@ -1,13 +1,17 @@
 """Does earmark say the right thing about files with a known answer? Run: python -m unittest discover tests
 
 Needs numpy and ffmpeg. Every sound is made from formulas in sounds.py. Takes about a minute."""
+import base64
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
 import tempfile
 import unittest
+
+import numpy as np
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SKILL = os.path.join(ROOT, "skills", "earmark")
@@ -217,8 +221,132 @@ class Pictures(unittest.TestCase):
             self.assertAlmostEqual(a["dur"], b["dur"], delta=.1)
 
 
+class Context(unittest.TestCase):
+    """The words at a fault, what a repair did, and the pages and pictures that show it."""
+
+    @classmethod
+    def setUpClass(cls):
+        said = S.voice(14, seed=3)
+        cls.hole = np.r_[S.still(1.4), said[:int(5.2 * S.SR)], S.still(2.6), said[int(5.2 * S.SR):]]
+        cls.old, cls.new = S.write(at("context-old.wav"), cls.hole), S.write(at("context-new.wav"), said)
+        cls.film = S.film(earmark.tool("ffmpeg"), at("context.mp4"), cls.old, [4, 10], 18, black=(6.8, 8.6))
+
+    def test_captions_and_transcripts_in_every_dress(self):
+        srt = "1\n00:00:01,000 --> 00:00:02,500 align:start\n<i>Hello</i> there,\nfriend\n\n2\n00:00:03,000 --> 00:00:04,000\n{\\an8}Bye\n"
+        self.assertEqual(earmark.cues_of(srt), [[1.0, 2.5, "Hello there, friend"], [3.0, 4.0, "Bye"]])
+        self.assertEqual(earmark.cues_of("WEBVTT\n\n00:01.000 --> 00:02.000\nHi\n"), [[1.0, 2.0, "Hi"]])
+        want = [[1.0, 1.4, "Hi"], [1.5, 2.0, "you"]]
+        for spoken in ({"text": "Hi you", "segments": [{"start": 1, "end": 2, "text": "Hi you", "words": [{"word": " Hi", "start": 1.0, "end": 1.4}, {"word": " you", "start": 1.5, "end": 2.0}]}]},
+                       {"lines": [{"text": "Hi you", "startMs": 1000, "endMs": 2000, "words": [{"text": "Hi", "startMs": 1000, "endMs": 1400}, {"text": "you", "startMs": 1500, "endMs": 2000}]}]},
+                       {"words": [{"punctuated_word": "Hi", "word": "hi", "start": "1.0s", "end": "1.4s"}, {"punctuated_word": "you", "start_time": 1.5, "end_time": 2}], "paragraphs": [{"text": "Hi you", "start": 1, "end": 2}]}):
+            self.assertEqual(earmark.timed(spoken), want, spoken)
+        self.assertEqual(earmark.timed({"text": "no times"}), [])
+
+    def test_a_fault_names_the_words_around_it(self):
+        R = earmark.review(self.old, {"for": "short"})
+        hole = next(q for q in R["fix"] if q["id"] == "dead_air")["spots"][0]
+        self.assertNotIn("between", R["fix"][0])
+        try:
+            with open(at("context-old.srt"), "w", encoding="utf-8") as fh:                         # found by its name, next to the sound
+                fh.write("1\n%s\none two three four five six\n\n2\n%s\nseven eight nine ten eleven\n" % tuple("00:00:%06.3f --> 00:00:%06.3f" % q for q in ((1.5, hole[0]), (hole[1], 16.0))))
+            R = earmark.review(self.old, {"for": "short"})
+        finally:
+            os.remove(at("context-old.srt"))
+        q = next(q for q in R["fix"] if q["id"] == "dead_air")
+        self.assertEqual(q["between"], ["three four five six", "seven eight nine ten"])
+        self.assertIn('after "three four five six", before "seven eight nine ten"', earmark.report(R))
+        with open(at("wrong.srt"), "w", encoding="utf-8") as fh:
+            fh.write("1\n00:10:00,000 --> 00:10:02,000\nfrom another film\n")
+        with self.assertRaises(earmark.Stop):
+            earmark.review(self.old, {"for": "short"}, words=at("wrong.srt"))
+
+    def test_what_a_repair_did(self):
+        R = earmark.review(self.new, {"for": "short"}, since=self.old)
+        self.assertEqual({q["id"] for q in R["since"]["repaired"]}, {"dead_air", "late_start"}, R["since"])
+        self.assertFalse(R["since"]["new"])
+        self.assertIn("SINCE context-old.wav  2 of ", earmark.report(R))
+        back = earmark.review(self.old, {"for": "short"}, since=self.new)["since"]
+        self.assertEqual({q["id"] for q in back["new"]}, {"dead_air", "late_start"}, back)
+
+    def test_a_hole_in_the_music_is_no_stop(self):
+        """A stop of a beat or two is an effect. Two seconds of nothing under a voice are a fault."""
+        for gap, hole in ((.5, False), (2.4, True)):
+            bed, said = S.tune(20, 100), S.voice(20, seed=5)
+            x = S.gain(bed, -16) + said
+            i = int(9.6 * S.SR)
+            x[i:i + int(gap * S.SR)] = 0
+            R = earmark.review(S.write(at("stop-%g.wav" % gap), x), {"for": "short"})
+            self.assertEqual("dead_air" in ids(R), hole, (gap, R["fix"]))
+
+    def page(self, path):
+        with open(path, encoding="utf-8") as fh:
+            text = fh.read()
+        return text, json.loads(re.search(r'<script type="application/json" id="data">(.*?)</script>', text, re.S).group(1))
+
+    def test_the_editor_view(self):
+        R = earmark.review(self.film, {"for": "short"})
+        text, D = self.page(earmark.view(self.film, R, at("view.html")))
+        t = D["takes"][0]
+        self.assertTrue("{{" not in text.split("<script>")[0], "a place in the page was not filled")
+        self.assertEqual(re.findall(r'(?:src|href)="(https?:[^"]*)', text), ["https://ecodrix.github.io/earmark/"], "nothing is fetched, one link says who made it")
+        self.assertTrue(t["media"].startswith("data:video/") and t["strip"]["src"].startswith("data:image/jpeg"))
+        self.assertEqual([q["id"] for q in t["faults"]], ids(R))
+        black = next(q for q in t["faults"] if q["id"] == "black")
+        self.assertEqual(black["title"][:13], "Black picture")
+        self.assertAlmostEqual(black["spots"][0][0], 6.8, delta=.15)
+        wave = np.frombuffer(base64.b64decode(t["wave"]["rows"][1]), np.uint8)
+        self.assertAlmostEqual(len(wave) / t["wave"]["rate"], t["dur"], delta=.2)
+        rate = t["wave"]["rate"]
+        self.assertLess(wave[int(.2 * rate):int(1.2 * rate)].max(), 12)                              # the silent start is flat
+        self.assertGreater(wave.max(), 200)
+        if shutil.which("node"):                      # the script in the page is one that runs
+            with open(at("view.js"), "w", encoding="utf-8") as fh:
+                fh.write(text.split("<script>")[1].split("</script>")[0])
+            self.assertEqual(subprocess.run([shutil.which("node"), "--check", at("view.js")], capture_output=True).returncode, 0)
+
+    def test_the_view_as_a_folder_and_with_two_versions(self):
+        R = earmark.review(self.new, {"for": "short"}, since=self.old)
+        page = earmark.view(self.new, R, at("site") + "/", since=self.old)
+        D = self.page(page)[1]
+        self.assertEqual([(t["name"], t["media"]) for t in D["takes"]], [("before", "before.m4a"), ("now", "now.m4a")])
+        self.assertEqual(sorted(os.listdir(at("site"))), ["before.m4a", "index.html", "now.m4a"])
+
+    def test_the_view_of_a_window_and_of_a_plain_sound(self):
+        r = cli(self.film, "--ss", "5", "--t", "6", "--fixes", "--view=" + at("window.html"))                      # numbers from a command line arrive as letters
+        self.assertEqual(r.returncode, 0, r.stderr)
+        t = self.page(at("window.html"))[1]["takes"][0]
+        self.assertAlmostEqual(t["dur"], 6, delta=.2)
+        self.assertAlmostEqual(next(q for q in t["faults"] if q["id"] == "black")["spots"][0][0], 1.8, delta=.15)
+        tone = S.write(at("tone.wav"), .3 * np.sin(2 * np.pi * 440 * np.arange(2 * S.SR) / S.SR))
+        t = self.page(earmark.view(tone, earmark.review(tone, {"for": "sound"}), at("tone.html")))[1]["takes"][0]
+        self.assertEqual([q[2] for q in t["tunes"]], ["sound"])                                                    # no music and no voice is still something to see
+        self.assertTrue(t["wave"]["rows"][2])
+
+    def test_close_ups_for_an_agent(self):
+        R = earmark.review(self.film, {"for": "short"})
+        p = earmark.probe(earmark.close(self.film, R))
+        self.assertEqual(p["w"], 1400)
+        self.assertGreater(p["h"], 150 * len([q for q in R["fix"] if q["at"] is not None][:5]))
+        self.assertIsNone(earmark.close(self.new, earmark.review(self.new, {"for": "study"})))
+
+    def test_a_script_cannot_slip_out_of_a_name_or_a_word(self):
+        odd = shutil.copyfile(self.new, at("a<b>&.wav")) if os.name != "nt" else self.new
+        with open(at("odd.json"), "w") as fh:
+            json.dump([{"start": .5, "end": 12, "text": "</script><script>alert(1)</script>"}], fh)
+        R = earmark.review(odd, {"for": "short"}, words=at("odd.json"))
+        text, D = self.page(earmark.view(odd, R, at("odd.html")))
+        self.assertEqual(D["takes"][0]["file"], os.path.basename(odd))
+        self.assertIn("alert(1)", json.dumps(D["takes"][0]["said"]))
+        self.assertEqual(text.count("</script>"), 2)
+        self.assertTrue("<b>" not in text.split("</head>")[0], "the name of a file is written into the page as HTML")
+
+
 class Sums(unittest.TestCase):
     """Short cuts in the arithmetic must not change an answer."""
+
+    def test_a_tie_between_two_chords_has_one_answer(self):
+        bars = dict(starts=[0], bar_of=[0])
+        self.assertEqual(earmark.part("listen").loop_text(bars, "C G C G C F C F".split()), (2, "C | G"))
 
     def test_the_sorting_network_finds_the_same_as_sorting(self):
         import numpy as np
@@ -365,10 +493,13 @@ class Command(unittest.TestCase):
         os.makedirs(d)
         r = cli("bundle", d, "--no-names")
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
-        self.assertEqual(sorted(os.listdir(os.path.join(d, "earmark"))), sorted(["LICENSES.md", "__init__.py", "earmark.py", "listen.py", "needs.py", "voice.npz"] + [q for q in os.listdir(os.path.join(d, "earmark")) if q == "__pycache__"]))
+        self.assertEqual(sorted(os.listdir(os.path.join(d, "earmark"))), sorted(["LICENSES.md", "__init__.py", "earmark.py", "listen.py", "needs.py", "view.html", "view.py", "voice.npz"] + [q for q in os.listdir(os.path.join(d, "earmark")) if q == "__pycache__"]))
         r = subprocess.run([sys.executable, "-c", "import earmark, sys; r = earmark.review(sys.argv[1]); print(r['voice'] is not None, earmark.__version__)", S.write(at("app.wav"), S.voice(8))],
                            capture_output=True, encoding="utf-8", cwd=d)
         self.assertEqual(r.stdout.split(), ["True", earmark.VERSION], r.stderr)
+        r = subprocess.run([sys.executable, "-I", os.path.join(d, "earmark", "earmark.py"), at("app.wav"), "--fixes", "--view=" + at("app.html")], capture_output=True, encoding="utf-8")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertGreater(os.path.getsize(at("app.html")), 60000)
 
 
 class Repository(unittest.TestCase):
@@ -387,8 +518,12 @@ class Repository(unittest.TestCase):
         import re
         for page in [os.path.join(ROOT, q) for q in ("README.md", "CONTRIBUTING.md", "SECURITY.md")] + glob.glob(os.path.join(SKILL, "**", "*.md"), recursive=True):
             with open(page, encoding="utf-8") as fh:
-                for to in re.findall(r"\]\((?!http|#|mailto)([^)#]+)", fh.read()):
+                for to in re.findall(r"""(?:\]\(|src="|srcset=")(?!http|#|mailto)([^)#"]+)""", fh.read()):
                     self.assertTrue(os.path.exists(os.path.join(os.path.dirname(page), to)), (page, to))
+        for page in glob.glob(os.path.join(ROOT, "docs", "**", "index.html"), recursive=True):                       # files of the website
+            with open(page, encoding="utf-8") as fh:
+                for to in re.findall(r"""(?:src|srcset|href|"media":|"src":)=?"(?!https?:|#|data:)([^"#{]+)""", fh.read()):
+                    self.assertTrue(os.path.exists(os.path.join(os.path.dirname(page), to)), (page, to[:80]))
 
     def test_the_skill_page_is_short_and_points_at_real_files(self):
         import re

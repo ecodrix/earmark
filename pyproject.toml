@@ -38,7 +38,7 @@ packages = ["earmark"]
 package-dir = { earmark = "skills/earmark/scripts" }
 
 [tool.setuptools.package-data]
-earmark = ["*.npz", "LICENSES.md"]
+earmark = ["*.npz", "*.html", "LICENSES.md"]
 
 [tool.setuptools.dynamic]
 version = { attr = "earmark.earmark.VERSION" }

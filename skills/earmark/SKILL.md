@@ -15,6 +15,7 @@ E="<this skill's folder>/scripts/earmark.py"
 python3 "$E" FILE                  # a song, a voice take, a video, an episode, a sound effect
 python3 "$E" FILE --for podcast    # with the rules for that purpose
 python3 "$E" FOLDER                # one line per file, and which one stands out
+python3 "$E" NEW --since OLD       # after a repair: what is gone, what is left, what is new
 ```
 
 A few seconds and about 20 lines to read, for an hour of video a minute or two. The same file again is free. Once per machine: `python3 "$E" selftest`. If it says that numpy or ffmpeg is missing: `python3 "$E" setup` fetches a private copy.
@@ -27,7 +28,10 @@ Rules that differ from these belong in an `earmark.json` in the project, for exa
 
 | For | Add |
 |---|---|
-| A second look after a repair: only what is still wrong | `--fixes` |
+| See the faults: frames and waves around each of them in one picture | `--close`, then Read the picture it names |
+| Let the user see and hear them | `--view`, then send the page it names. See below |
+| Captions or a transcript with times that lie elsewhere | `--words FILE` (SRT, VTT, JSON) |
+| Only what is wrong, nothing else | `--fixes` |
 | Bar by bar table, phone and loop test, exact offsets | `--full` |
 | One stretch, times then count from 0:40 | `--ss 40 --t 10` |
 | The music's big moment on second 12.4 of the video (give it the music file) | `--land 12.4` |
@@ -40,7 +44,7 @@ Rules that differ from these belong in an `earmark.json` in the project, for exa
 
 | Line | Holds | Trust |
 |---|---|---|
-| FIX | What is wrong, worst first, and what to do. Start here | Measured |
+| FIX | What is wrong, worst first, and what to do. Start here. With captions or a transcript next to the file, also the words said there | Measured |
 | SOUND, VOICE | Loudness, peak. How much talk, longest pause, how far the voice sits over the music, what is behind it | Measured |
 | STORY | The music as a listener would retell it: opens, tension builds, STOP, DROP, pulls back, turns bright or dark, how it ends. Energy 0 to 10 inside this track | High for music alone. Under a voice, part borders are approximate |
 | MUSIC, DRUMS | Where it plays, tempo, bars, key, chord loop. 16 steps per bar, `x` clear, `o` soft | High for music alone. Kick row is the roughest. Where it plays between talk: to about 2 s |
@@ -51,6 +55,14 @@ Rules that differ from these belong in an `earmark.json` in the project, for exa
 | MAP | One picture of the whole file on a time axis. Open it once, only when a line needs explaining | |
 
 Music on its own gives the cleanest reading. A finished mix works too: it finds the voice and reads the music around and under it.
+
+## Show it
+
+`--view` writes one page that looks and works like video editing software: player, pictures, voice and music on tracks, a flag on every fault. A click plays it. The page holds everything it needs, so it can be sent as it is. With `--since OLD` it holds both versions, and a switch between them.
+
+- Send it whenever there are two or more faults, or when the user wants to see, hear or decide for themselves. After a repair, send the one with both versions.
+- On the page they can mark a fault as "On purpose" and copy the rest as a list for you. Take that list as the order, and leave the marked ones alone.
+- `--view=FOLDER/` makes a page with the film and pictures as files of their own, for a website.
 
 ## Tell the user
 
@@ -70,7 +82,8 @@ Not judged: pronunciation, how natural the voices are.
 ## Turn it into an edit
 
 - Reveal on the DROP or the strongest lift, other cuts on bar starts. Sound may lead the picture by 45 ms or trail it by 125 ms before people notice.
-- "Move the music 0.20 s later": one slide, not ten moved cuts. Then run it again.
+- "Move the music 0.20 s later": one slide, not ten moved cuts. Then run it again with `--since`.
+- A black picture or a hole next to a title may be planned. Look at it with `--close` before you ask.
 - Put an effect so that its hit, not its start, falls on the cut: EFFECT gives the seconds.
 - Voice 15 to 20 dB over the music is comfortable. Under 10 crowds it, 28 on a phone is no music at all.
 - Reference track to brief: tempo, key, order of parts with bars, where the drop falls, drum pattern, voice level. Copy the shape, never the tune.
