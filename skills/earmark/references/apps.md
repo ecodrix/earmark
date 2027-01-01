@@ -49,8 +49,8 @@ print(earmark.report(r))          # the same as the command prints
 - Exit code 0: it was read. 1: it could not be, with one sentence on stderr. With `--strict`, 3: read, and something is to be repaired. That stops a build.
 - Several files or a folder with `--json`: one line of JSON per file, each with its `path`.
 - The same file again is answered from disk in a tenth of a second. Other rules for the same file too: only the judgement runs again. `--fresh` measures anew. Results nobody asked about for 30 days are removed.
-- Two calls at once are safe. One call uses all cores for a moment, so run a long list one after the other: give it several files in one call.
-- Time on two small cores: a 30-second reel 3 to 6 s, a voice line under 1 s, a three-minute song 5 s and 600 MB of memory, a 40-minute podcast 30 s and 1 GB.
+- Two calls at once are safe. For a long list give all files to one call: it reads several side by side, one per core.
+- Time on two small cores: a 36-second reel in 1080p 4 s, a voice line under 1 s, an 85-second song 2.5 s and 260 MB of memory, a 42-minute podcast 26 s and 720 MB, an hour of 1080p video 66 s and 1.1 GB.
 
 ## 3. What comes back
 
@@ -77,7 +77,7 @@ Keys are added from version to version and never renamed. Ignore what you do not
 | Id | A button could |
 |---|---|
 | `loudness`, `quiet`, `odd_one` | Gain of `gain_db` on the whole mix, then the limiter at the peak limit |
-| `music_loud`, `music_lost` | Gain of `gain_db` on the music track |
+| `music_loud`, `music_lost` | Gain of `gain_db` on the music track, only inside `spots` when there are any |
 | `line_level`, `two_levels` | Gain of `gain_db` on those lines |
 | `dead_air`, `black`, `still` | Mark `spots` on the timeline |
 | `late_start`, `silent_end` | Trim `cut_s` |
@@ -88,7 +88,7 @@ Ask before a repair that changes the content. Black, silence and a held picture 
 
 ## 5. Ship it
 
-- Keep `LICENSES.md` in the folder. The voice model is MIT. `names.npz`, the one that guesses instruments, is ISC and learned from music collections with terms of their own: for a product you sell, `--no-names` leaves it out. What you lose: instrument names, a steadier mood guess, and about one drumless song in seven gets drums listed.
+- Keep `LICENSES.md` in the folder. earmark is MIT, so you may sell what you build with it. The voice model is MIT too. `names.npz`, the one that guesses instruments, is ISC and learned from music collections with terms of their own: for a product you sell, `--no-names` leaves it out. What you lose: instrument names, a steadier mood guess, and about one drumless song in seven gets drums listed.
 - ffmpeg has its own licence, LGPL or GPL depending on the build. earmark only starts it as a program.
 - After an update run `earmark.py selftest` once.
 - People's recordings stay on the machine, but results are kept: clear `EARMARK_DIR` when a user deletes a project.

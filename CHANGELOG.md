@@ -1,5 +1,19 @@
 # Changes
 
+## 3.1
+
+Open source under the MIT licence, and a good deal faster.
+
+- New: music that fits on the whole but drowns a sentence or two. It names the seconds and how far to go down. None of 4,087 good sentences was called in the tests.
+- Videos over ten minutes are read by their key frames. An 11-minute 1080p video went from 90 s to 14 s on two small cores, an hour takes 66 s. Black and held pictures between two key frames are still found. `--every-frame` reads every picture as before.
+- Short videos take a quarter less time: 4.1 s instead of 5.3 s for a 36-second reel in 1080p.
+- A folder is read several files at once, one per core.
+- Ten minutes of voice over music need half the memory, and a third less time.
+- `--fixes` prints only what to repair, for a second look after an edit.
+- Audiobooks: at most 120 minutes a file and 5 seconds of room tone at each end, as ACX asks now.
+- Fixed: files with one channel were read 3 dB too quiet in RMS, so the check of a mono audiobook chapter was off by that much.
+- Files with one channel get a loudness target 3 lower, -19 LUFS for a podcast. That plays as loud as -16 in stereo.
+
 ## 3.0
 
 The first version as a project of its own.

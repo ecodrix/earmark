@@ -54,6 +54,7 @@ In the pauses between words, notes leave lines in the spectrum and drums leave s
 - Music in places, as in a podcast with a tune at both ends: MUSIC lists where it plays, the longest stretch is read as music, and noise and hum are judged only where no music plays.
 - Music 28 dB or more under the voice on a phone speaker: "likely lost on a phone". When that is 6 dB worse than on good speakers, the bed is mostly low notes, and turning it up would muddy the voice.
 - Hum at 50 or 60 Hz, or noise less than 20 dB under the voice: a fix.
+- Music that fits on the whole but drowns a sentence or two: a fix, with the seconds. It compares each sentence of 1.5 s or more with the others: how deep the sound falls between syllables, and how loud the bass is.
 - A line 6 dB or more louder or quieter than the other lines: a fix. When the lines fall into two clear groups 6 dB or more apart, it is called two levels of voice: two people, two microphones or two takes.
 - Speech that is still going when the file stops: a fix. So is sound on one side only, and a long silence at the start or the end.
 
@@ -103,10 +104,12 @@ So under a voice, trust the key, the chords and the bright or dark colour. Take 
 - Only talking, no music (tuned): 79 of 79 takes read right, real and synthetic voices, with room noise, a fan, hum, a street. Music under a voice noticed: 131 of 137. The misses were sparse drum loops and a bed with no notes. Three English readings, a cat, a whale and a dog it had never seen: all right.
 - A beat invented on a bed without one, under a voice: 5 of 40 fresh ones. Pieces under 24 seconds are judged more strictly: invented in 9% at 8 seconds and 1% at 18, and about one real beat in three is missed. Give it the whole file when you can.
 - Music in places (half of it tuned): 64 files where music comes and goes around talk. 96% of all seconds right. Borders are 1.7 s off in the middle case, and a gap of 8 seconds in the music is often missed when the speaker never pauses. On 78 takes without music and 222 with music all the way: no false "in places".
+- One sentence drowned by music in a mix that is fine elsewhere: 400 made mixes and 84 plain ones. 6 in 10 found among sentences of 1.5 s or more with less than 5 dB between voice and music, none of 4,087 good sentences called. The dB it names is off by 2 in the middle case.
 - Two people at two levels: never called up to 3 dB apart, called in 6 of 10 cases at 8 to 10 dB. It needs at least three longer lines of each. Speech cut off at the end: 82 of 89 found, 5 of 89 complete takes called that end very tight.
 - Loops cut to whole bars called clean: 50 of 56. Loops that were too long, too short or faded called clean: 10 of 168.
 - Voice over the music: about 0 dB off on average, 2 dB spread.
 - Printed drum pattern right to the step (tuned): snare 87 of 96, kick 64 of 96. A tom or cinema pattern is mostly missed.
+- Long videos by their key frames: nine encodings of four test videos. Black gaps of 0.2 s or more found in 109 of 117 cases, held pictures of 3 s or more in 31 of 36, none invented. Every frame finds them all.
 - Picture: exact cuts read 10 of 10 on the beat. The same video 200 ms late read as 200 ms late, and the suggested slide fixed it.
 
 Not tested: loud commercial masters with a known answer. The test songs are cleaner than those.
@@ -123,16 +126,16 @@ One line. Times are seconds from the start of the file, or of the `--ss` window.
 | `music` | false when nothing but talk, noise or silence was found. `note` says why there is nothing to read |
 | `plays` | [[from, to]] when music comes and goes. `part`: the stretch that was read as music. `unread`: true when it is too short, or the file too long, for a full reading |
 | `stretches` | Files over ten minutes: `t0`, `t1`, `bpm`, `steady`, `key`, `feels`, `energy`, `names`, `big`, `over` per stretch of music |
-| `sound` | `lufs`, `lra`, `true_peak_db`, `target`, `silences`, `rms_db`, `floor_db` (the quietest half second), `curve` (dB RMS, one value per second) |
+| `sound` | `lufs`, `lra`, `true_peak_db`, `target`, `channels`, `silences`, `rms_db`, `floor_db` (the quietest half second), `curve` (dB RMS, one value per second) |
 | `edges`, `cut_off`, `one_side`, `cancels`, `stereo` | First and last second with sound, speech running into the end, and how left and right go together |
-| `voice` | `share`, `phrases`, `longest_pause`, `levels` [[second, dB]], `pauses` [[second, length, dB against the voice]], `under` (`kind` music, drums, hum, noise or silence, `under_db`, `under_db_phone`), `room` (the same where no music plays), `voice_minus_music_db`, `music_steps_back_db`, `weakest`. Null without a voice |
+| `voice` | `share`, `phrases`, `longest_pause`, `levels` [[second, dB]], `pauses` [[second, length, dB against the voice]], `under` (`kind` music, drums, hum, noise or silence, `under_db`, `under_db_phone`), `room` (the same where no music plays), `voice_minus_music_db`, `music_steps_back_db`, `weakest`, `crowded` [[from, to, dB]] when the music drowns single sentences. Null without a voice |
 | `effect`, `seam` | A sound without notes or beat: `hits_at` (null for a steady one), `rings_s`, `centre_hz`. Whether the end runs into the start: `how`, `bars`, `whole_s` |
 | `pulse` | `bpm`, `steady`, `moves` [low, high], `beats` when not steady, `meter`, `first` beat, `period`, first `one`, `sure_of_one`, `also`. Null without a beat |
 | `key`, `chords` | `name`, `or`, `same_notes`, `clear`, `scale`, `modal`. `loop_bars` (null when none), `loop`, `runs` [[time, chord]] |
 | `sections` | `t0`, `t1`, `bars`, `role`, `same_as`, `energy`, `major` (1, -1, 0), `layers`, `heard` (share of it not hidden by speech) |
 | `moments` | `t`, `kind` (drop, lift, fall, build, stop, hit), `size` 0 to 1, `why`, `len` |
 | `bars` | `t`, `chords`, `energy`, `on` and `lane` per layer |
-| `picture` | `changes`, `hard`, `at`, `black`, `still` (from one second up), `still_share`, `frame`, `fps`, `moments`, `on_beat`, `feels_on_beat`, `by_chance`, `slide_music_s` |
+| `picture` | `changes`, `hard`, `at`, `black`, `still` (from one second up), `still_share`, `frame`, `fps`, `moments`, `on_beat`, `feels_on_beat`, `by_chance`, `slide_music_s`. `key_frame_every_s` when only key frames were read: then `changes` is a lowest number and nothing is said about beats |
 | `groove`, `feel`, `names`, `tone`, `skin`, `phone`, `ending`, `image` | As printed |
 
 ## 8. Where the limits come from
@@ -145,11 +148,12 @@ One line. Times are seconds from the start of the file, or of the `--ss` window.
 
 ## 9. For whoever edits the code
 
-- `earmark.py` holds the start-up, the review, the single measurements and the one pass over the picture. `listen.py` is the ear. `needs.py` holds every rule about right and wrong, and nothing else does: measuring never depends on the purpose, so another purpose costs no new measurement. `voice.npz` and `names.npz` are two small models, see `LICENSES.md`.
+- `earmark.py` holds the start-up, the review, the single measurements and the one pass over the picture. `listen.py` is the ear. `needs.py` holds every rule about right and wrong, and nothing else does: measuring never depends on the purpose, so another purpose costs no new measurement. A change in what is measured needs a new `VERSION`, or old readings are served from disk. `voice.npz` and `names.npz` are two small models, see `LICENSES.md`.
 - Apps read `--json`, `check`, `ab`, `captions` and `beats`. Names, keys and fix ids may be added, none may go.
 - It must run with `python -I`, Python 3.8 and numpy 1.24, on Linux, Mac and Windows, with ffmpeg 4.1 and with ffmpeg alone, without ffprobe. The parts are loaded by path.
 - A matrix product whose rows overlap in memory, as from a sliding window, runs 20 times slower than a copy of it. `np.ascontiguousarray` first.
-- A file is decoded once for the picture. Anything new wanted from the picture belongs in that pass.
+- A file is decoded once for the picture. Anything new wanted from the picture belongs in that pass. The loop filter is skipped only for pictures that no other picture is built from. Skipping it everywhere saves another tenth, and makes a held picture flicker at every key frame.
+- A running median goes through `nth()`, a sorting network: the same answer as `np.median` over a sliding window, ten times faster. Keep the pieces small enough for the cache.
 - In `per_bar`, `shape` lanes drive parts and drops, `lanes` say what is playing. Feeding the clean drum lanes into the drop rule lost 2 of 20 drops and invented 5.
 - `sway` decides between one grid and a beat that moves. An earlier rule compared how hard the beats hit: it helped music written to scenes and broke one steady song in four under a voice. Test both kinds.
 - After any change run `selftest` and the tests of the repository, then a song you know, a video, and a voice take without music.

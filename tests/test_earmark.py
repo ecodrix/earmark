@@ -66,6 +66,19 @@ class Hearing(unittest.TestCase):
         R = earmark.review(S.write(at("crowd.wav"), S.voice(30) + S.gain(S.tune(30), -2)))
         self.assertIn("music_loud", ids(R))
 
+    def test_music_that_drowns_one_sentence(self):
+        import numpy as np
+        talk, bed = S.voice(40, pause=.6), S.gain(S.tune(40), -22)
+        R = earmark.review(S.write(at("even.wav"), talk + bed), {"for": "short", "loudness": None})
+        self.assertNotIn("music_loud", ids(R))
+        a, b = R["voice"]["phrases"][3]
+        t = np.arange(len(bed)) / S.SR
+        R = earmark.review(S.write(at("swell.wav"), talk + bed * 10 ** (16 * np.clip(np.minimum(t - a + .3, b + .3 - t) / .2, 0, 1) / 20)), {"for": "short", "loudness": None})
+        fix = [q for q in R["fix"] if q["id"] == "music_loud"]
+        self.assertEqual(len(fix), 1, ids(R))
+        self.assertAlmostEqual(fix[0]["spots"][0][0], a, delta=.3)
+        self.assertLess(fix[0]["gain_db"], 0)
+
     def test_music_in_places(self):
         """A tune at the start and the end, talk alone in between: the shape of most podcasts."""
         x = S.put((0, S.tune(12)), (11, S.voice(40)), (48, S.tune(12)))
@@ -165,9 +178,49 @@ class Pictures(unittest.TestCase):
         self.assertNotIn("still", ids(R))
         self.assertIn("slides, a screen or a cover", earmark.report(R))
 
+    def test_a_long_video_is_read_by_its_key_frames(self):
+        """Long videos skip most frames. Black and held pictures between two key frames have to be found all the same."""
+        ff, most = earmark.tool("ffmpeg"), earmark.EVERY
+        f = S.film(ff, at("long.mp4"), None, [4, 9, 15], 24, still_from=19, black=(6.0, 6.5))
+        try:
+            earmark.EVERY = 1                         # as if this one were hours long
+            R = earmark.review(f, "{\"for\": \"video\", \"still\": 4}")
+        finally:
+            earmark.EVERY = most
+        pic = R["picture"]
+        self.assertIn("key_frame_every_s", pic)
+        self.assertEqual(len(pic["black"]), 1)
+        self.assertAlmostEqual(pic["black"][0][0], 6.0, delta=.1)
+        self.assertAlmostEqual(pic["black"][0][1], 6.5, delta=.1)
+        self.assertTrue({"black", "still"} <= set(ids(R)), ids(R))
+        self.assertIn("seen by its key frames", earmark.report(R))
+        self.assertEqual(earmark.review(f, every=True)["picture"]["hard"], 5)                       # three cuts, and into and out of the black
+
     def test_reading_the_file_without_ffprobe_gives_the_same(self):
         for f in (self.film, self.song):
             self.assertEqual({k: v for k, v in earmark.probe(f).items() if k != "fps"}, {k: v for k, v in earmark.probe_with_ffmpeg(f).items() if k != "fps"})
+
+
+class Sums(unittest.TestCase):
+    """Short cuts in the arithmetic must not change an answer."""
+
+    def test_the_sorting_network_finds_the_same_as_sorting(self):
+        import numpy as np
+        L, dice = earmark.part("listen"), np.random.default_rng(5)
+        for n in (1, 2, 3, 9, 19, 20, 23):
+            for r in {0, n // 5, n // 2, n - 1}:
+                for X in (dice.random((n, 300)), dice.integers(0, 2, (n, 2000))):
+                    self.assertTrue((L.nth(list(X), r) == np.sort(X, 0)[r]).all(), (n, r))
+
+    def test_the_low_curve_follows_a_bass_note(self):
+        import numpy as np
+        L = earmark.part("listen")
+        t = np.arange(40 * L.SR) / L.SR
+        x = np.where((t > 20) & (t < 30), .5 * np.sin(2 * np.pi * 55 * t), .5 * np.sin(2 * np.pi * 400 * t)).astype(np.float32)
+        c = L.low_curve(x, len(x) // L.HOP + 1)
+        on = c[int(21 * L.FPS):int(29 * L.FPS)]
+        self.assertAlmostEqual(float(on.mean()), .5, delta=.01)
+        self.assertLess(float(c[int(2 * L.FPS):int(19 * L.FPS)].max()), .005)
 
 
 class Rules(unittest.TestCase):
@@ -189,6 +242,19 @@ class Rules(unittest.TestCase):
         s = {"lufs": -20, "true_peak_db": -3.5, "silences": [], "rms_db": -20.0, "floor_db": -65.0}
         self.assertEqual(self.rule(self.base(music=False, sound=s), **{"for": "audiobook"}), [])
         self.assertEqual(self.rule(self.base(music=False, sound=dict(s, rms_db=-26.0, floor_db=-50.0, true_peak_db=-1.0)), **{"for": "audiobook"}), ["peak", "noise", "loudness"])
+
+    def test_one_channel_reads_its_true_level(self):
+        """ffmpeg takes 3 dB off when it spreads one channel over two. And one channel sounds 3 dB louder on two speakers than a meter says."""
+        import numpy as np
+        x = S.voice(12)
+        both, one = S.write(at("two.wav"), x), S.write(at("one.wav"), x, channels=1)
+        true = 10 * np.log10((x ** 2).mean())
+        for f, channels in ((both, 2), (one, 1)):
+            R = earmark.review(f, {"for": "audiobook"})
+            self.assertEqual(R["sound"]["channels"], channels)
+            self.assertAlmostEqual(R["sound"]["rms_db"], true, delta=.3)
+        self.assertEqual([earmark.review(f, {"for": "podcast"})["need"]["loudness"][1] for f in (both, one)], [-16, -19])
+        self.assertEqual(earmark.review(one, {"for": "podcast", "loudness": -16})["need"]["loudness"][1], -16)
 
     def test_study_repairs_nothing(self):
         self.assertEqual(self.rule(self.base(sound={"lufs": -3, "true_peak_db": 2, "silences": [[5, 15]]}), **{"for": "study"}), [])
@@ -235,6 +301,13 @@ class Command(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         self.assertIn("selftest ok v" + earmark.VERSION, r.stdout)
 
+    def test_only_the_fixes(self):
+        f = S.write(at("loud.wav"), S.put((0, S.still(3)), (3, S.voice(6))))
+        r = cli(f, "--fixes", "--for", "take").stdout.splitlines()
+        self.assertEqual(r[1], "FIX")
+        self.assertTrue(all(q[0].isdigit() for q in r[2:]), r)
+        self.assertEqual(cli(f, "--fixes", "--for", "study").stdout.count("\n"), 1)
+
     def test_json_and_strict(self):
         f = S.write(at("quiet.wav"), S.gain(S.voice(10), 0), S.voice(10) * 0)
         r = cli(f, "--json", "--for", "take")
@@ -249,6 +322,7 @@ class Command(unittest.TestCase):
         r = cli(d)
         self.assertIn("4 files, 1 to work on", r.stdout)
         self.assertIn("QUIETER THAN THE OTHER FILES", r.stdout)
+        self.assertEqual(r.stdout, cli(d, "--fresh", EARMARK_HELPER="1").stdout)                     # several helpers at once say the same as one after the other
         rows = [json.loads(q) for q in cli(d, "--json").stdout.splitlines()]
         self.assertEqual([[q["id"] for q in R["fix"]] for R in rows], [[], [], ["odd_one"], []])
 

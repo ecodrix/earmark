@@ -4,7 +4,7 @@ down (score) and one picture of both. Needs ffmpeg and numpy only. Nothing leave
 
 earmark.py calls this file. Two small trained models help: voice.npz (0.6 MB) finds speech, names.npz (2.1 MB) guesses instruments and
 style. names.npz may be left out. Without voice.npz a voice cannot be told from music."""
-import os, subprocess, threading
+import os, subprocess, threading, functools
 from concurrent.futures import ThreadPoolExecutor
 import numpy as np
 
@@ -31,8 +31,11 @@ def decode(f, sr, ch, ss=None, t=None):
 def stft(x, n, hop):
     """Magnitudes of centred frames: frame i sits on sample i * hop."""
     x = np.pad(x, (n // 2, n // 2))
-    fr, w = view(x, n)[::hop], np.hanning(n).astype(np.float32)
-    return np.concatenate([np.abs(np.fft.rfft(fr[i:i + 1024] * w, axis=1)).astype(np.float32) for i in range(0, len(fr), 1024)])
+    fr, w, k = view(x, n)[::hop], np.hanning(n).astype(np.float32), 2 ** 20 // n                    # about a million samples at a time: fits the cache
+    out = np.empty((len(fr), n // 2 + 1), np.float32)
+    for i in range(0, len(fr), k):
+        out[i:i + k] = np.abs(np.fft.rfft(fr[i:i + k] * w, axis=1))
+    return out
 
 
 def bank(fq, lo, hi, per_oct):
@@ -64,11 +67,42 @@ def rise(v, lag=2):
     return d
 
 
+@functools.lru_cache(None)
+def network(n, r):
+    """Which pairs to put in order so that place r of n holds the r-th smallest: Batcher's sorting network, cut down to what that one place needs."""
+    top, steps, need, out = 2 ** max(0, int(np.ceil(np.log2(n))) - 1), [], {r}, []
+    p = top
+    while p:
+        q, s, d = top, 0, p
+        while True:
+            steps += [(i, i + d) for i in range(n - d) if i & p == s]
+            if q == p:
+                break
+            d, q, s = q - p, q // 2, p
+        p //= 2
+    for a, b in steps[::-1]:
+        if a in need or b in need:
+            out.append((a, b, a in need, b in need))
+            need |= {a, b}
+    return out[::-1]
+
+
+def nth(rows, r):
+    """The r-th smallest at every place of a list of equal arrays. The same answer as sorting, and ten times faster for a running median."""
+    for a, b, low, high in network(len(rows), r):
+        x, y = rows[a], rows[b]
+        if low:
+            rows[a] = np.minimum(x, y)
+        if high:
+            rows[b] = np.maximum(x, y)
+    return rows[r]
+
+
 def grit(M, fq, lo, hi, w=20):
     """The noise between the notes. In each narrow group of bins take the median: a plucked or sung note barely lifts it, a snare or hat does."""
     i = np.flatnonzero((fq >= lo) & (fq < hi))
     G = M[:, i[:len(i) // w * w]].reshape(len(M), -1, w) ** 2
-    return np.sqrt(np.partition(G, w // 2, axis=2)[:, :, w // 2].sum(1) * w / .69)
+    return np.sqrt(np.concatenate([nth(list(np.moveaxis(G[j:j + 1024], 2, 0)), w // 2).sum(1) for j in range(0, len(G), 1024)]) * w / .69)
 
 
 def pick(v, i, r=2):
@@ -81,13 +115,15 @@ def pct(X, k, q):
     """Running percentile over time: what stays while quick things (syllables) come and go."""
     v = np.pad(X, ((k // 2, k - 1 - k // 2), (0, 0)), mode="edge")
     out, r = np.empty_like(X), int(q * (k - 1))
-    for i in range(0, len(X), 512):
-        out[i:i + 512] = np.partition(view(v[i:i + 512 + k - 1], k, axis=0), r, axis=-1)[..., r]
+    for i in range(0, len(X), 128):
+        n = min(128, len(X) - i)
+        out[i:i + n] = nth([v[i + j:i + j + n] for j in range(k)], r)
     return out
 
 
 def unit(v): return v / (np.linalg.norm(v, axis=-1, keepdims=True) + 1e-6)
 def db(v): return 10 * np.log10(v + 1e-9)
+def mean_square(v): return sum(float(np.dot(v[i:i + SR], v[i:i + SR])) for i in range(0, len(v), SR)) / max(1, len(v))                             # without a second copy of the sound
 def zs(v): return (np.asarray(v, float) - np.mean(v)) / (np.std(v) + 1e-9)
 
 
@@ -344,23 +380,31 @@ def onsets(M, fq):
 
 def hpss(E, th=19, tf=9):
     """Share of each band that holds (chords, voice, bass) rather than strikes (drums, clicks)."""
-    A, B, out = view(np.pad(E, ((th // 2, th // 2), (0, 0)), mode="edge"), th, axis=0), view(np.pad(E, ((0, 0), (tf // 2, tf // 2)), mode="edge"), tf, axis=1), np.empty_like(E)
-    for i in range(0, len(E), 1024):
-        h, p = np.median(A[i:i + 1024], axis=-1), np.median(B[i:i + 1024], axis=-1)
-        out[i:i + 1024] = h ** 2 / (h ** 2 + p ** 2 + 1e-12)
+    A, B, out = np.pad(E, ((th // 2, th // 2), (0, 0)), mode="edge"), np.pad(E, ((0, 0), (tf // 2, tf // 2)), mode="edge"), np.empty_like(E)
+    for i in range(0, len(E), 256):
+        n = min(256, len(E) - i)
+        h, p = nth([A[i + j:i + j + n] for j in range(th)], th // 2), nth([B[i:i + n, j:j + E.shape[1]] for j in range(tf)], tf // 2)
+        out[i:i + n] = h ** 2 / (h ** 2 + p ** 2 + 1e-12)
     return out
 
 
 def low_curve(x, n, lo=32, hi=92):
-    """Loudness of the deepest octave and a half, filtered over the whole track at once. Speech has almost nothing down there."""
-    L = 2 ** int(np.ceil(np.log2(len(x) + SR)))
-    F, f = np.fft.rfft(x, L), np.fft.rfftfreq(L, 1 / SR)
-    F = F / (1 + np.exp(np.clip((lo - f) / 2, -50, 50))) / (1 + np.exp(np.clip((f - hi) / 3, -50, 50)))
-    Z = np.zeros(L, np.complex64)
-    Z[:len(F)] = 2 * F
-    c = np.cumsum(np.r_[0, np.abs(np.fft.ifft(Z))[:len(x)]])
-    i = np.arange(n) * HOP
-    a, b = np.clip(i - 110, 0, len(x)), np.clip(i + 110, 0, len(x))
+    """Loudness of the deepest octave and a half, every frame. Speech has almost nothing down there. Filtered in pieces of 24 seconds that overlap
+    by more than the filter rings, and kept at a 32nd of the rate, which is plenty for an envelope of notes this low."""
+    L, k, pad = 2 ** 19, 32, 2048 * 32
+    m, f = L // k // 2, np.fft.rfftfreq(L, 1 / SR)[:L // k // 2]
+    keep = (2 / k / (1 + np.exp(np.clip((lo - f) / 2, -50, 50))) / (1 + np.exp(np.clip((f - hi) / 3, -50, 50)))).astype(np.float32)
+    out, step = [], L - 2 * pad
+    for i in range(0, len(x), step):
+        a = max(0, i - pad)
+        y = np.zeros(L, np.float32)
+        y[a - i + pad:][:min(len(x), i - pad + L) - a] = x[a:i - pad + L]
+        Z = np.zeros(2 * m, np.complex64)
+        Z[:m] = np.fft.rfft(y)[:m] * keep
+        out.append(np.abs(np.fft.ifft(Z))[pad // k:(pad + step) // k].astype(np.float32))
+    e = np.concatenate(out)[:-(-len(x) // k)]
+    c, at = np.cumsum(np.r_[0, e.astype(np.float64)]), np.arange(n) * (HOP // k)
+    a, b = np.clip(at - 3, 0, len(e)), np.clip(at + 4, 0, len(e))
     return ((c[b] - c[a]) / np.maximum(b - a, 1)).astype(np.float32)
 
 
@@ -409,7 +453,12 @@ def notes(x, vm=None):
     v = None if vm is None else np.interp(np.arange(len(M)) * HC / HOP, np.arange(len(vm)), vm.astype(float)) > .3
     tune = tuning(M if v is None else M[~v] if (~v).sum() > 40 else pct(M, 23, .2), df)
     B, D = note_model(df, M.shape[1], tune)
-    Y = M @ B
+    Y = np.zeros((len(M), B.shape[1]), np.float32)
+    for k in range(B.shape[1]):                       # each note looks at a few bins only
+        i = np.flatnonzero(B[:, k])
+        if len(i):
+            Y[:, k] = M[:, i[0]:i[-1] + 1] @ B[i[0]:i[-1] + 1, k]
+    del M
     if v is not None:
         Y = np.where(v[:, None], pct(Y, 23, .2), Y)
     w = view(np.pad(Y, ((0, 0), (18, 18)), mode="reflect"), 37, axis=1)
@@ -473,6 +522,7 @@ def analyse(x, talk=None):
         kk = rise(deep, 3) * np.clip(fall(20 * np.log10(deep + 1e-6), 12) / 6, 0, 1)
         kick = kk / (np.percentile(kk, 98) + 1e-9) * np.percentile(kick[q], 98)
         snare, hat = np.where(vm, .3 * snare, snare), np.where(vm, .6 * hat, hat)
+    del M, P                                          # the two biggest, and not needed again
     A, T, B, tune = notes(y, vm)
     e = np.sqrt(E.sum(1))
     S.update(a=activation(O, vm), live=float(np.percentile(O.sum(0), 99)), kick=kick, snare=snare, hat=hat, bass=rise(np.sqrt(b(E * H, 35, 110 if vm is not None else 220)), 4),
@@ -506,7 +556,12 @@ def exact(a, bpm):
     """Machine-steady? Finds the one constant tempo that fits the whole track, and how well 8-second windows agree with it."""
     T, t, a = len(a) / FPS, np.arange(len(a)) / FPS, a - a.mean()
     f = bpm / 60 * (1 + np.linspace(-.035, .035, int(np.clip(.07 * bpm / 60 * T * 8, 41, 600))))
-    s = sum(w * np.abs(np.exp(-2j * np.pi * np.outer(f * h, t)) @ a) for h, w in ((1, 1), (2, .8), (4, .4)))
+    q, s, mid = 8, 0, bpm / 60                        # turn to the middle tempo first, then eight frames count as one: the same sums, eight times fewer
+    for h, w in ((1, 1), (2, .8), (4, .4)):
+        z = a * np.exp(-2j * np.pi * h * mid * t)
+        z = np.add.reduceat(z, np.arange(0, len(z), q))
+        off = h * (f - mid)
+        s = s + w * np.abs(np.exp(-2j * np.pi * np.outer(off, (np.arange(len(z)) * q + (q - 1) / 2) / FPS)) @ z) / np.sinc(off * q / FPS)
     k, fb = int(s.argmax()), 0
     if 0 < k < len(f) - 1:
         fb = .5 * (s[k - 1] - s[k + 1]) / (s[k - 1] - 2 * s[k] + s[k + 1] + 1e-12) * (f[1] - f[0])
@@ -1355,9 +1410,25 @@ def under_voice(S, Q, L):
 def levels(x, talk):
     """The little that a voice by itself needs: loudness per band and frame, and who speaks when."""
     gain = float(np.sqrt((x ** 2).mean())) + 1e-9
-    M, fq = stft(x / gain * .1, NW, HOP), np.fft.rfftfreq(NW, 1 / SR)
+    y, fq = x / gain * .1, np.fft.rfftfreq(NW, 1 / SR)
+    M = stft(y, NW, HOP)
     W, fc = bank(fq, 32, 10500, 12)
-    return dict(n=len(M), dur=len(x) / SR, gain=gain, fc=fc, E=(M ** 2) @ W, vm=talk[0], voice=talk[1], clear=talk[2])
+    return dict(n=len(M), dur=len(x) / SR, gain=gain, fc=fc, E=(M ** 2) @ W, deep=low_curve(y, len(M)), vm=talk[0], voice=talk[1], clear=talk[2])
+
+
+def drowned(S, tune):
+    """Sentences that the music drowns while the rest is fine: [[from, to, dB between voice and music there], ...]
+    Between syllables a voice falls silent. Loud music fills those holes, so there they are shallow, and shallower than in the other sentences.
+    The bass, where a voice has little, is louder there too. Weighed on 400 mixes: finds 6 in 10 of those that last 1.5 seconds or more, and called none of 4000 good ones."""
+    fc, kw, rows = S["fc"], loudness_weight(S["fc"]), []
+    say, low = (fc > 150) & (fc < 6000), S["deep"] ** 2
+    e = np.convolve(S["E"][:, say] @ kw[say], np.ones(3) / 3, "same")
+    for a, b in S["voice"]:
+        i = slice(int(a * FPS), int(b * FPS))
+        if b - a >= 1 and tune[i].mean() > .5:
+            rows.append((a, b, float(db(e[i].mean()) - db(np.percentile(e[i], 10))), float(db(low[i].mean()))))
+    hole, bass = (float(np.median([q[k] for q in rows])) for k in (2, 3)) if len(rows) >= 3 else (0, 0)
+    return [[round(float(a), 2), round(float(b), 2), int(round(1.1 * h - 3.4))] for a, b, h, l in rows if b - a >= 1.5 and l - bass >= 3 and 1.7 * h - .7 * hole - .3 * (l - bass) < -.5] if len(rows) >= 3 else []
 
 
 def spoken(S, tune):
@@ -1369,13 +1440,13 @@ def spoken(S, tune):
         every.append(float(db(v[v > .1 * v.mean()].mean()) + up))                                # without the breaths inside it
         if b - a >= 1:                                # a single word is no measure of a line
             out.append([round(float(a), 2), round(every[-1], 1)])
-    mid = float(np.median(every)) if every else 0
+    mid, crowded = float(np.median(every)) if every else 0, drowned(S, tune) if tune is not None and tune.any() else []
     gaps, still = [(round(c - b, 2), round(float(b), 2)) for (_, b), (c, _) in zip(seg, seg[1:])], []
     for g, a in gaps:                                 # long pauses with no music in them, and how far the room sits under the voice there
         i = slice(int((a + .1) * FPS), int((a + g - .1) * FPS))
         if g >= .6 and (tune is None or not tune[i].any()):
             still.append([a, g, round(float(db(np.median(lv[i]))) + up - mid, 1)])
-    return dict(share=round(float(S["vm"].mean()), 2), phrases=[[round(float(a), 2), round(float(b), 2)] for a, b in seg], longest_pause=list(max(gaps))[::-1] if gaps else None, levels=out, pauses=still)
+    return dict(share=round(float(S["vm"].mean()), 2), phrases=[[round(float(a), 2), round(float(b), 2)] for a, b in seg], longest_pause=list(max(gaps))[::-1] if gaps else None, levels=out, pauses=still, **({"crowded": crowded} if crowded else {}))
 
 
 def edges(x):
@@ -1593,8 +1664,8 @@ def score_rows(R, most=24):
     return rows
 
 
-def report(R, full=False):
-    """Plain text. Short: what to fix, the story, the facts. Full: also the bar by bar table and everything a musician would ask."""
+def report(R, full=False, fixes=False):
+    """Plain text. Short: what to fix, the story, the facts. Full: also the bar by bar table and everything a musician would ask. Fixes: only what to repair."""
     p, k, v, ph, pic, s, N, out = R.get("pulse"), R.get("key"), R.get("voice"), R.get("phone") or {}, R.get("picture"), R.get("sound") or {}, R.get("need") or {}, []
     read = R["music"] and not R.get("unread")
     what = R["note"] if R.get("note") else "voice.npz is missing next to listen.py, so a voice cannot be told from music" if not R["ears"] else "voice, with music in places" if v and R.get("plays") and sum(b - a for a, b in R["plays"]) < .85 * R["dur"] else "voice over music" if v and R["music"] else \
@@ -1603,9 +1674,11 @@ def report(R, full=False):
                                             "  (first 10 minutes only)" if R.get("cut_short") else "  (times count from %s of the file)" % clock(R["window_from_s"]) if "window_from_s" in R else ""))
     if N.get("for") != "study":
         out += ["FIX"] + ["%d %s. %s." % (i + 1, q["what"], q["do"]) for i, q in enumerate(R["fix"])] if R["fix"] else ["FIX nothing found"]
+    if fixes:
+        return "\n".join(out)
     if s.get("lufs") is not None and s.get("true_peak_db") is not None:
         out.append("SOUND " + ("%.1f dB RMS (wants %g to %g), quietest half second %.0f dB, " % (s["rms_db"], *N["rms"], s["floor_db"]) if N.get("rms") and "rms_db" in s else "")
-                   + "%.1f LUFS%s, peak %.1f dBTP%s" % (s["lufs"], " (wants %g)" % N["loudness"][1] if N.get("loudness") else "", s["true_peak_db"], ", %s" % R["stereo"] if R.get("stereo") else ""))
+                   + "%.1f LUFS%s, peak %.1f dBTP%s" % (s["lufs"], " (wants %g%s)" % (N["loudness"][1], ", for one channel" if s.get("channels") == 1 and not N.get("own_loudness") else "") if N.get("loudness") else "", s["true_peak_db"], ", %s" % R["stereo"] if R.get("stereo") else ""))
     if R.get("effect"):
         q = R["effect"]
         high = "%s, around %d Hz" % ("low" if q["centre_hz"] < 400 else "high" if q["centre_hz"] > 2500 else "middle", q["centre_hz"])
@@ -1635,6 +1708,8 @@ def report(R, full=False):
             out.append("DRUMS " + "  ".join("%s %s" % (WORD[q].split("/")[0], g) for q, g in R["groove"]["pattern"].items()) + ("  " + ", ".join(R["groove"]["feel"]) if R["groove"]["feel"] else ""))
     if pic:
         t = "PICTURE %d changes, %d of them hard cuts" % (pic["changes"], pic["hard"]) if pic["changes"] else "PICTURE no cuts or slide changes"
+        if "key_frame_every_s" in pic:
+            t = "PICTURE seen by its key frames, one every %.1f s: %s. Black and held pictures in between are looked for too, cuts are not timed (--every-frame does, slowly)" % (pic["key_frame_every_s"], "at least %d changes" % pic["changes"] if pic["changes"] else "no change")
         if pic.get("still_share", 0) >= .5:
             t += ", stands still %d%% of the time (slides, a screen or a cover?)" % (100 * pic["still_share"])
         if "on_beat" in pic and pic["changes"] > 2:
@@ -1906,19 +1981,21 @@ def listen(f, opt=None, eyes=None, outdir=None):
         st, x16 = two.map(lambda r: decode(f, r, 2, ss, t), (SR, 16000))
     if not len(st):
         raise Nothing("no sound track")
+    if opt.get("one_channel"):                        # ffmpeg puts one channel on both sides and takes 3 dB off. Every level in dB would be that much too low
+        st *= 2 ** .5
     if float(np.abs(st).max()) < 1e-4:
         raise Nothing("the sound track is there but silent")
-    x, side, lr = st.mean(1), (st[:, 0] - st[:, 1]) / 2, np.sqrt((st.astype(np.float64) ** 2).mean(0)) + 1e-9
-    against = float((x ** 2).mean()) < .02 * float((side ** 2).mean())
+    x, side, lr = st.mean(1), (st[:, 0] - st[:, 1]) / 2, np.sqrt([mean_square(st[:, 0].copy()), mean_square(st[:, 1].copy())]) + 1e-9
+    against = mean_square(x) < .02 * mean_square(side)
     if against:                                       # left and right cancel: a mono phone speaker plays nothing. Listen to one side instead
         x = st[:, 0].copy()
-    width = float(np.sqrt((side ** 2).mean()) / (np.sqrt((x ** 2).mean()) + 1e-9))
+    width, size, st, side = float(np.sqrt(mean_square(side)) / (np.sqrt(mean_square(x)) + 1e-9)), len(st), None, None                                        # ten minutes of stereo are 100 MB
     half = x[:len(x) // (SR // 2) * (SR // 2)].reshape(-1, SR // 2) if len(x) >= SR // 2 else x[None]
     sec = x[:max(1, len(x) // SR) * SR] if len(x) >= SR else np.pad(x, (0, SR - len(x)))
-    known = dict(curve=[int(q) for q in np.maximum(-90, 10 * np.log10((sec.reshape(-1, SR).astype(np.float64) ** 2).mean(1) + 1e-12)).round()], edges=edges(x), one_side=None if max(lr) < 10 * min(lr) else "left" if lr[0] > lr[1] else "right", stereo="mono" if width < .03 else "narrow" if width < .15 else "wide" if width > .55 else "normal",
-                 cancels=bool(against or width > 1.05 and max(lr) < 10 * min(lr)), rms_db=round(float(10 * np.log10((x.astype(np.float64) ** 2).mean() + 1e-12)), 1),
-                 floor_db=round(float(10 * np.log10((half.astype(np.float64) ** 2).mean(1).min() + 1e-12)), 1))
-    if len(st) < 2 * SR:
+    known = dict(curve=[int(q) for q in np.maximum(-90, 10 * np.log10((sec.reshape(-1, SR) ** 2).mean(1, dtype=np.float64) + 1e-12)).round()], edges=edges(x), one_side=None if max(lr) < 10 * min(lr) else "left" if lr[0] > lr[1] else "right", stereo="mono" if width < .03 else "narrow" if width < .15 else "wide" if width > .55 else "normal",
+                 cancels=bool(against or width > 1.05 and max(lr) < 10 * min(lr)), rms_db=round(float(10 * np.log10(mean_square(x) + 1e-12)), 1),
+                 floor_db=round(float(10 * np.log10((half ** 2).mean(1, dtype=np.float64).min() + 1e-12)), 1))
+    if size < 2 * SR:
         raise Nothing("a short sound", dict(known, effect=effect(x)))
     n, talk, x16, singer = len(x) // HOP + 1, None, x16[:, 0] if against else x16.mean(1), None
     if has(w, "voice"):
@@ -1928,7 +2005,7 @@ def listen(f, opt=None, eyes=None, outdir=None):
             talk = None
         elif talk[0].mean() > .04 and not opt.get("voice") and (opt.get("song") or not talking(x, p, talk[0])):
             singer, talk = dict(share=round(float(talk[0].mean()), 2), phrases=[[round(a, 1), round(b, 1)] for a, b in talk[1]]), None
-        elif not t and len(p) > 8 and p[-3:].min() > .5 and talk[1] and len(st) < MAX_S * SR - SR:        # somebody is still talking when the file stops
+        elif not t and len(p) > 8 and p[-3:].min() > .5 and talk[1] and size < MAX_S * SR - SR:        # somebody is still talking when the file stops
             e = np.sqrt((x[-SR // 25:] ** 2).mean())
             known["cut_off"] = round(len(x) / SR, 2) if e > .35 * np.sqrt((x[int(talk[1][-1][0] * SR):] ** 2).mean()) else None
     S = back = where = room = part = o = None
@@ -1957,7 +2034,7 @@ def listen(f, opt=None, eyes=None, outdir=None):
         o = pulse(S)
     if not back and o is None and (S["live"] < LIVE or beneath(x, np.zeros(n, bool))["kind"] in ("noise", "hum")):
         raise Nothing("one held tone" if S["live"] < LIVE else "no notes, no beat: a texture, noise or a sound effect", dict(known, effect=effect(x)))
-    R = dict(known, file=os.path.basename(f), dur=round(S["dur"], 2), ears=has(w, "voice"), music=True, voice=None, cut_short=bool(not t and len(st) >= MAX_S * SR - SR))
+    R = dict(known, file=os.path.basename(f), dur=round(S["dur"], 2), ears=has(w, "voice"), music=True, voice=None, cut_short=bool(not t and size >= MAX_S * SR - SR))
     if back:
         R["voice"] = dict(spoken(S, np.zeros(n, bool) if only else frames(where, n) if where else np.ones(n, bool)), under=back, **({"room": room} if room else {}))
     lev, Q, L = db(S["E"].sum(1)), None, None
@@ -1989,7 +2066,8 @@ def listen(f, opt=None, eyes=None, outdir=None):
     see = eyes.get() if eyes is not None else None
     if see:
         seen, mom = see["cuts"] + see["soft"], R["moments"]
-        R["picture"] = picture(see["cuts"], see["soft"], see["move"], S, o, [m for m in mom if not opens(R, m)], lev, part)
+        far = "key_frame_every_s" in see["facts"]     # seen by its key frames: when a picture changes is then not known well enough to hold against a beat
+        R["picture"] = picture(see["cuts"], see["soft"], None if far else see["move"], S, None if far else o, [] if far else [m for m in mom if not opens(R, m)], lev, part)
         R["picture"].update(see["facts"], at=sorted(seen)[:60])
     if outdir:
         R.update(drawn(outdir, R, S, lev, o, L, see and see["film"], see["cuts"] if see else ()))
@@ -2040,6 +2118,7 @@ def long(f, opt, eyes, dur, outdir):
         rank = lambda u: ({"hum": 0, "noise": 1}.get(u["kind"], 2), u.get("under_db", 99))
         over = [(v["voice_minus_music_db"], a, v) for a, v, _ in talk if v.get("voice_minus_music_db") is not None]
         R["voice"] = dict(share=round(sum(v["share"] * r["dur"] for _, v, r in talk) / dur, 2), phrases=ph, levels=[q for a, v, _ in talk for q in mv(v["levels"], a)], pauses=[q for a, v, _ in talk for q in mv(v["pauses"], a)],
+                          crowded=[[round(p + a, 2), round(q + a, 2), g] for a, v, _ in talk for p, q, g in v.get("crowded", [])],
                           longest_pause=list(max(gaps))[::-1] if gaps else None, under=max(on, key=lambda u: u.get("under_db_phone", 0)) if on else min(off, key=rank))
         if off:
             worst = R["voice"]["room" if on else "under"] = dict(min(off, key=rank))

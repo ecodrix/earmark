@@ -72,7 +72,7 @@ Script missing: say so in one line and use these meanwhile. Do not rewrite the s
 ffmpeg -hide_banner -nostats -i IN -vn -af ebur128=peak=true,silencedetect=noise=-40dB:d=0.35 -f null - 2>&1 \
   | grep -E "silence_(start|end)|^ +(I|LRA|Peak):" | tail -20
 # hard cuts
-ffmpeg -hide_banner -nostats -i IN -an -vf "scale=320:-2,select='gt(scene,0.30)',showinfo" -f null - 2>&1 \
+ffmpeg -hide_banner -nostats -i IN -an -vf "scale=320:-2,select='gt(scene,0.30)+eq(n,0)',showinfo" -f null - 2>&1 \
   | grep -o "pts_time:[0-9.]*"
 # 12 frames in one image (FPS = 12 / duration), and a spectrogram
 ffmpeg -y -v error -i IN -vf "fps=FPS,scale=128:-2,tile=12x1" -frames:v 1 frames.jpg

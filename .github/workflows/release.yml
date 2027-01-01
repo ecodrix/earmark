@@ -1,27 +1,36 @@
 name: release
 
-# git tag v3.0 && git push --tags   makes a release with earmark.skill, the file the Claude app takes
+# Publish a release with a new tag, as v3.1: this packs earmark.skill, the file the Claude app takes, and adds it.
+# A tag pushed from a terminal works too, then the release is made here.
 
 on:
   push:
     tags: ["v*"]
+  release:
+    types: [published]
 
 permissions:
   contents: write
+
+concurrency: release-${{ github.event.release.tag_name || github.ref_name }}
 
 jobs:
   skill:
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    env:
+      TAG: ${{ github.event.release.tag_name || github.ref_name }}
+      GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v5
       - name: The tag must be the version in the code
-        run: grep -q "^VERSION = \"${GITHUB_REF_NAME#v}\"" skills/earmark/scripts/earmark.py
+        run: grep -q "^VERSION = \"${TAG#v}\"" skills/earmark/scripts/earmark.py
       - name: Pack the skill
         run: cd skills && zip -qr ../earmark.skill earmark -x '*__pycache__*'
-      - name: Make the release
-        env:
-          GH_TOKEN: ${{ github.token }}
+      - name: Put it into the release
         run: |
-          awk -v v="## ${GITHUB_REF_NAME#v}" '$0 == v {on = 1; next} /^## / {on = 0} on' CHANGELOG.md > notes.md
-          gh release create "$GITHUB_REF_NAME" earmark.skill --title "earmark ${GITHUB_REF_NAME#v}" --notes-file notes.md
+          if ! gh release view "$TAG" > /dev/null 2>&1; then
+            awk -v v="## ${TAG#v}" '$0 == v {on = 1; next} /^## / {on = 0} on' CHANGELOG.md > notes.md
+            gh release create "$TAG" --title "earmark ${TAG#v}" --notes-file notes.md
+          fi
+          gh release upload "$TAG" earmark.skill --clobber

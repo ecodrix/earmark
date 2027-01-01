@@ -1,13 +1,26 @@
 {
   "name": "earmark",
   "displayName": "Earmark",
-  "version": "3.0",
-  "description": "Ears and eyes for audio and video: what to repair and when, the music told as a story, voice against music, cuts against beats. Adapts to the purpose of the file. Runs on your machine, nothing uploaded.",
+  "version": "3.1",
+  "description": "Ears and eyes for audio and video: says what to repair and at which second. Loudness (LUFS), dead air, music over voice, hum, black frames, cuts on the beat, and the music told as a story. Adapts to the purpose of the file. Runs on your machine, nothing uploaded.",
   "author": {
     "name": "ECODrIx",
     "url": "https://ecodrix.com"
   },
-  "homepage": "https://github.com/ecodrix/earmark",
+  "homepage": "https://ecodrix.github.io/earmark/",
   "repository": "https://github.com/ecodrix/earmark",
-  "keywords": ["audio", "video", "music", "podcast", "loudness", "beat", "quality-check", "ffmpeg"]
+  "license": "MIT",
+  "keywords": [
+    "audio",
+    "video",
+    "music",
+    "podcast",
+    "audiobook",
+    "loudness",
+    "lufs",
+    "beat",
+    "quality-check",
+    "video-editing",
+    "ffmpeg"
+  ]
 }

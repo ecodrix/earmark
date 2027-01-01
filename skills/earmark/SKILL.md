@@ -1,6 +1,7 @@
 ---
 name: "earmark"
-description: "Ears and eyes for any audio or video file. Use it whenever a sound or video file is made, changed, compared or handed over, and whenever somebody wants one heard, listened to, watched, checked, reviewed or synced: reel, video, podcast, audiobook, voice take, song, loop, sound effect. Says what to repair first and when, tells the music as a story (beat, drop, tempo, key, chords, mood), measures voice against music, noise, pauses, loudness, cuts against beats, and marks the few seconds a person should hear. Adapts to the purpose of the file. Also for building these checks into an app. Local ffmpeg and numpy, nothing uploaded."
+description: "Ears and eyes for any audio or video file: says what to repair and at which second. Use it whenever a sound or video file is made, changed, compared or handed over, and whenever somebody wants one heard, listened to, watched, checked, reviewed or synced: reel, video, podcast, audiobook, voice take, song, loop, sound effect. Measures loudness (LUFS), peaks, dead air, music against voice, hum, noise, black and frozen pictures, cuts against beats, tells the music as a story (beat, drop, tempo, key, chords, mood), and marks the few seconds a person should hear. Adapts to the purpose of the file. Also for building these checks into an app. Local ffmpeg and numpy, nothing uploaded."
+license: MIT
 ---
 
 # earmark
@@ -16,7 +17,7 @@ python3 "$E" FILE --for podcast    # with the rules for that purpose
 python3 "$E" FOLDER                # one line per file, and which one stands out
 ```
 
-A few seconds and about 20 lines to read. The same file again is free. Once per machine: `python3 "$E" selftest`. If it says that numpy or ffmpeg is missing: `python3 "$E" setup` fetches a private copy.
+A few seconds and about 20 lines to read, for an hour of video a minute or two. The same file again is free. Once per machine: `python3 "$E" selftest`. If it says that numpy or ffmpeg is missing: `python3 "$E" setup` fetches a private copy.
 
 ## Say what the file is for
 
@@ -26,11 +27,13 @@ Rules that differ from these belong in an `earmark.json` in the project, for exa
 
 | For | Add |
 |---|---|
+| A second look after a repair: only what is still wrong | `--fixes` |
 | Bar by bar table, phone and loop test, exact offsets | `--full` |
 | One stretch, times then count from 0:40 | `--ss 40 --t 10` |
 | The music's big moment on second 12.4 of the video (give it the music file) | `--land 12.4` |
 | A composed track against its brief | `--want bpm=92,key=Am,hit=12.4,end=30` |
 | It took a singer for a speaker, or the reverse | `--song` or `--voice` |
+| Cuts against the beat in a video over ten minutes, which is otherwise read by its key frames | `--every-frame`, slow |
 | A script or an app reading it | `--json`, and `--strict` for exit code 3 when there is something to repair |
 
 ## Read it
