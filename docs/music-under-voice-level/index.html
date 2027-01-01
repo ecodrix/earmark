@@ -80,6 +80,25 @@ FIX
 </section>
 
 <section>
+<h2>With the music file it measures, and repairs</h2>
+<div class="run">
+<p>From a finished mix, the level under one sentence is an estimate. Give earmark the music as a file of its own and it finds that piece under the voice, to the sample, and measures every sentence. Then it can turn the music down where a sentence drowns, and only there:</p>
+<div class="code has-copy"><pre><code>earmark tea-ad.mp4 --repair --music music.wav</code></pre></div>
+<div class="sheet read"><pre><code>REPAIRED tea-ad-repaired.mp4
+The old file is as it was. Done:
+- Cut 1.8 s, 0:06.1 to 0:07.9: dead air, black picture
+- Cut 1.4 s, 0:00.0 to 0:01.4: nothing to hear yet
+- Music 15 dB down, 0:04.0 to 0:05.8: it crowds the voice
+- Loudness to -14 LUFS. Peaks at most -1.5 dBTP
+CAPTIONS moved along: tea-ad-repaired.srt
+EARMARK tea-ad-repaired.mp4  0:10.1  voice over music. Checked as short
+SINCE tea-ad.mp4  4 of 4 repaired, nothing new. 0:13.3 became 0:10.1, -14.0 LUFS became -14.1
+FIX nothing found</code></pre></div>
+<p>The voice is not touched. In tests with 36 voices over songs its level moved by 0.2 dB at most, and 45 of 50 drowned sentences were found. It has to be the same piece at the same speed. Another song is refused.</p>
+</div>
+</section>
+
+<section>
 <h2>Make room for the voice</h2>
 <div class="run">
 <p>Lower the music while somebody speaks and let it come back in the pauses. With the two tracks, ffmpeg does it in one line:</p>
@@ -106,7 +125,7 @@ FIX
 
 <footer>
 <div>
-<p>earmark 3.2 by <a href="https://ecodrix.com">ECODrIx</a>. Free under the MIT licence.</p>
+<p>earmark 3.3 by <a href="https://ecodrix.com">ECODrIx</a>. Free under the MIT licence.</p>
 <p><a href="https://github.com/ecodrix/earmark">Code</a></p>
 <p><a href="https://github.com/ecodrix/earmark/releases">Releases</a></p>
 <p><a href="https://github.com/ecodrix/earmark/issues">Tell us what it got wrong</a></p>

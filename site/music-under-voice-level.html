@@ -52,6 +52,18 @@ earmark reel.mp4 --for short
 </section>
 
 <section>
+<h2>With the music file it measures, and repairs</h2>
+<div class="run">
+<p>From a finished mix, the level under one sentence is an estimate. Give earmark the music as a file of its own and it finds that piece under the voice, to the sample, and measures every sentence. Then it can turn the music down where a sentence drowns, and only there:</p>
+{{code sh}}
+earmark tea-ad.mp4 --repair --music music.wav
+{{end}}
+{{reading repair 10}}
+<p>The voice is not touched. In tests with 36 voices over songs its level moved by 0.2 dB at most, and 45 of 50 drowned sentences were found. It has to be the same piece at the same speed. Another song is refused.</p>
+</div>
+</section>
+
+<section>
 <h2>Make room for the voice</h2>
 <div class="run">
 <p>Lower the music while somebody speaks and let it come back in the pauses. With the two tracks, ffmpeg does it in one line:</p>

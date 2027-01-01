@@ -1,0 +1,10 @@
+REPAIRED chapter-01-repaired.wav
+The old file is as it was. Done:
+- Cut 5.1 s, 0:35.8 to 0:40.9: nothing to hear any more
+- Noise behind the voice down, 15 dB at most
+- Loudness to -20.5 dB RMS. Peaks at most -3.5 dBTP
+EARMARK chapter-01-repaired.wav  0:35.8  only talking, no music. Checked as audiobook
+SINCE chapter-01.wav  3 of 3 repaired, nothing new. 0:40.9 became 0:35.8, -25.7 LUFS became -20.4
+FIX nothing found
+SOUND -20.5 dB RMS (wants -23 to -18), quietest half second -62 dB, -20.4 LUFS, peak -3.7 dBTP, mono
+VOICE talks 82% of the time, longest pause 0.7 s at 0:27.6, pitch 137 Hz moving 113 to 169. Between the words: no notes, just noise 40 dB under

@@ -1,0 +1,12 @@
+REPAIRED tea-ad-repaired.mp4
+The old file is as it was. Done:
+- Cut 1.8 s, 0:06.1 to 0:07.9: dead air, black picture
+- Cut 1.4 s, 0:00.0 to 0:01.4: nothing to hear yet
+- Music 15 dB down, 0:04.0 to 0:05.8: it crowds the voice
+- Loudness to -14 LUFS. Peaks at most -1.5 dBTP
+CAPTIONS moved along: tea-ad-repaired.srt
+EARMARK tea-ad-repaired.mp4  0:10.1  voice over music. Checked as short
+SINCE tea-ad.mp4  4 of 4 repaired, nothing new. 0:13.3 became 0:10.1, -14.0 LUFS became -14.1
+FIX nothing found
+SOUND -14.1 LUFS (wants -14), peak -1.6 dBTP, narrow
+VOICE talks 62% of the time, longest pause 1.1 s at 0:06.3, 17 dB over the music, music steps back at least 19 dB while they talk

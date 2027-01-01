@@ -39,6 +39,12 @@ earmark episode-12.mp3 --for podcast
 <p>This is what it prints for a one-minute test episode with a host, a quieter guest and a hole in the middle:</p>
 {{reading episode-12}}
 <p>The guest is 9 dB quieter than the host. The average loudness hides that, and raising the whole file does not repair it. Raise the guest first, close the gap, then set the loudness.</p>
+<p>Or let earmark do the three steps. It writes a new file, leaves yours alone and checks what it made:</p>
+{{code sh}}
+earmark episode-12.mp3 --for podcast --repair
+{{end}}
+{{reading episode-12-repaired 8}}
+<p>It names the second where it cut. Listen there once: a cut in the middle of a laugh is one only you can hear.</p>
 </div>
 </section>
 

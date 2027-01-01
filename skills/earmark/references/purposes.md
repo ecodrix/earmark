@@ -83,7 +83,7 @@ With `--json` every entry of `fix` has `id`, `at` (second, or null), `what`, `do
 | `black` | Black picture | `spots` |
 | `music_loud` | Music crowds the voice, all the way or under single sentences | `gain_db` for the music, `spots` when it is only some sentences |
 | `music_lost` | Music cannot be heard on a phone | `gain_db`, missing when louder would not help |
-| `hum`, `noise` | Mains hum, or noise too close to the voice | `hz` |
+| `hum`, `noise` | Mains hum from 40 dB under the voice upwards, or noise too close to the voice | `hz` |
 | `two_levels` | Two people, or two takes, at two levels | `gain_db` for the quieter one, `spots` [[from, null], ...] |
 | `line_level` | Single lines louder or quieter than the rest | `gain_db` or `spots` |
 | `bass_moment` | The big moment is bass only, a phone will not play it | |
@@ -96,5 +96,7 @@ With `--json` every entry of `fix` has `id`, `at` (second, or null), `what`, `do
 | `odd_one` | With several files: this one is louder or quieter than the others | `gain_db` |
 
 When words are known, each fix with a place also holds `said`, the words spoken there, or `between`, the words before and after a hole. They come from captions or a transcript: `NAME.srt`, `NAME.vtt`, `NAME.json`, `NAME.words.json` or `captions.srt` next to the file are taken by themselves when their times fit, any other with `--words FILE`. Any JSON with a start, an end and a text for each word or line will do, whichever speech-to-text program wrote it.
+
+After `--repair`, a fix that is still there also holds `why`: the reason it was left. Which fix can be repaired in a finished file: `repair.md`.
 
 `dead_air` and a stop in the music: silence of up to half a bar under a voice, or a whole bar without one, counts as an effect. What lasts longer is a hole.

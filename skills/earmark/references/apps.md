@@ -2,7 +2,7 @@
 
 For whoever builds it into a product: a video editor, a podcast tool, a render pipeline, a test. Everything runs on the machine the app runs on. No server, no key, no upload.
 
-Contents: 1 put it in, 2 call it, 3 what comes back, 4 act on it, 5 show it, 6 ship it.
+Contents: 1 put it in, 2 call it, 3 what comes back, 4 act on it, 5 show it, 6 ship it. The repair and its plan: `repair.md`.
 
 ## 1. Put it in
 
@@ -46,13 +46,15 @@ print([f["id"] for f in r["fix"]])
 print(earmark.report(r))          # the same as the command prints
 earmark.view("episode.mp3", r, "review.html")                      # the page of section 5
 r = earmark.review("new.mp3", {"for": "podcast"}, since="episode.mp3")    # r["since"]: what a repair did
+todo = earmark.plan("episode.mp3", r)                              # edits for your own tracks: repair.md
+done = earmark.repair("episode.mp3", r)                            # or a repaired copy: done["file"], done["now"]
 ```
 
 - Exit code 0: it was read. 1: it could not be, with one sentence on stderr. With `--strict`, 3: read, and something is to be repaired. That stops a build.
 - Several files or a folder with `--json`: one line of JSON per file, each with its `path`.
 - The same file again is answered from disk in a tenth of a second. Other rules for the same file too: only the judgement runs again. `--fresh` measures anew. Results nobody asked about for 30 days are removed.
 - Two calls at once are safe. For a long list give all files to one call: it reads several side by side, one per core.
-- Time on two small cores: a 36-second reel in 1080p 4 s, a voice line under 1 s, an 85-second song 2.5 s and 260 MB of memory, a 42-minute podcast 26 s and 720 MB, an hour of 1080p video 66 s and 1.1 GB.
+- Time on two small cores: a 36-second reel in 1080p 4 s, a voice line under 1 s, an 85-second song 2.5 s and 260 MB of memory, a 42-minute podcast 26 s and 720 MB, an hour of 1080p video 66 s and 1.1 GB. To check, repair and check again takes about three times as long, and 900 MB for that podcast. With a cut in a film add up to half the length of the film in 1080p, for the picture is written anew.
 
 ## 3. What comes back
 
@@ -62,10 +64,11 @@ The fields for a screen. The rest is in `references/music.md`.
 |---|---|
 | `fix` | What to repair, worst first: `id`, `at`, `what`, `do`, and numbers to act on. Ids: `references/purposes.md`. With words known: `said` at that place, or `between` [before, after] around a hole |
 | `since` | With `--since`: `repaired`, `left` and `new`, each a list of `id`, `n` (places) and `what` |
+| `plan`, `repair` | With `--plan`: `edits` and `left`. With `--repair`: `file`, `done`, `left`, `captions` and `now`, the reading of the new file. See `repair.md` |
 | `your_ear` | Up to four `[second, question]`. Show them as buttons that jump there |
 | `need` | The rules that were used: `for`, `guessed`, and every limit |
 | `sound` | `lufs`, `true_peak_db`, `lra`, `silences`, `rms_db`, `floor_db`, `curve` (one dB value per second, to draw) |
-| `voice` | `share`, `phrases` [[from, to]], `levels` [[second, dB]], `pauses` [[second, length, dB against the voice]] |
+| `voice` | `share`, `phrases` [[from, to]], `levels` [[second, dB]], `pauses` [[second, length, dB against the voice]]. With `--music`: `over` [[from, to, dB over the music]] |
 | `music`, `plays` | Is there any, and where when not all the way |
 | `pulse`, `sections`, `moments` | Beat grid, parts and drops, for a timeline |
 | `picture` | `at` (every cut), `still`, `black`, `frame`, `fps` |
@@ -76,7 +79,7 @@ Keys are added from version to version and never renamed. Ignore what you do not
 
 ## 4. Act on it
 
-`what` and `do` are English sentences for people. For another language, or for a button that repairs, go by `id` and the numbers:
+`what` and `do` are English sentences for people. For another language go by `id` and the numbers. For a button that repairs, take the edits of `--plan`: they are worked out for every place, with frames and ramps (`repair.md`). What each id asks for:
 
 | Id | A button could |
 |---|---|
@@ -87,6 +90,8 @@ Keys are added from version to version and never renamed. Ignore what you do not
 | `late_start`, `silent_end` | Trim `cut_s` |
 | `off_beat`, `missed_moment` | Slide the music by `move_s`, later when positive |
 | `join` | Cut the loop to `cut_to_s` |
+
+| `hum`, `noise`, `one_side`, `cancels` | Only in the plan: `dehum`, `denoise`, `copy_side`, `flip_side` |
 
 Ask before a repair that changes the content. Black, silence and a held picture can be meant.
 

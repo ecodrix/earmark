@@ -5,6 +5,7 @@
   earmark.py FILE --for podcast     with the rules for that purpose: short, video, podcast, audiobook, tv, tv-us, song, take, loop, sound, study
   earmark.py NEW --since OLD        what a repair did
   earmark.py FILE --view            the same as a page that looks and works like video editing software
+  earmark.py FILE --repair          writes a repaired copy next to it and checks that one too. --plan only says what it would do
   earmark.py FOLDER or FILES        one line per file, and which one stands out
   earmark.py check | ab | captions | beats ...     single measurements as one line of JSON
   earmark.py selftest | setup | bundle DIR
@@ -12,11 +13,11 @@
 From Python: r = earmark.review("x.mp4", {"for": "short"}); print(earmark.report(r))
 
 Needs ffmpeg and numpy. Works without network, nothing leaves the machine. Next to this file: listen.py is the ear, needs.py holds the rules,
-view.py draws."""
+view.py draws, repair.py repairs."""
 import sys, os, re, glob, json, time, types, shutil, subprocess, hashlib, tempfile, threading, importlib.util
 from concurrent.futures import ThreadPoolExecutor
 
-VERSION = "3.2"
+VERSION = "3.3"
 HERE, WIN = os.path.dirname(os.path.realpath(__file__)), os.name == "nt"
 
 
@@ -170,6 +171,7 @@ EVERY = 6e10                                          # pixels worth reading one
 TARGET = number("LUFS", -14.0)                        # loudness target of `check`. A review has its own, in needs.py
 HOLD = number("HOLD_S", 3.0)                          # `check` lists a held frame shorter than this, and does not flag it
 ALIGN = "aresample=async=1:first_pts=0"               # keep audio on the file's own timeline
+GUESSED = "Estimating duration from bitrate"           # what ffmpeg says when the length in front is a guess, as for a bare .aac
 MEDIA = tuple(".wav .mp3 .m4a .aac .flac .ogg .opus .oga .aif .aiff .wma .amr .caf .mp4 .mov .m4v .mkv .webm .avi .3gp .mpg .mpeg .m2ts .wmv".split())           # .ts and .mts are mostly TypeScript
 
 
@@ -220,7 +222,7 @@ def probe(f):
     """Length, picture size, sound or not. Asks ffprobe, or reads it off ffmpeg itself when only that is there, as in most app bundles."""
     if not tool("ffprobe"):
         return probe_with_ffmpeg(f)
-    rc, out, err = run(["ffprobe", "-v", "error", "-print_format", "json", "-show_format", "-show_streams", f])
+    rc, out, err = run(["ffprobe", "-v", "warning", "-print_format", "json", "-show_format", "-show_streams", f])
     if rc:
         raise Stop("this is not a sound or video file that ffmpeg can read: %s (%s)" % (os.path.basename(f), err.strip().splitlines()[-1][-160:] if err.strip() else "no reason given"))
     j = json.loads(out)
@@ -234,7 +236,7 @@ def probe(f):
         n, m = (v.get("avg_frame_rate") or "0/1").split("/")
         turn = [q.get("rotation", 0) for q in v.get("side_data_list", [])] + [float(v.get("tags", {}).get("rotate", 0))]
         d.update(codec=v.get("codec_name"), w=v["width"], h=v["height"], fps=round(float(n) / float(m), 2) if float(m) else 0, turned=any(int(q) % 180 for q in turn))
-    return d if d["dur"] else dict(d, dur=counted(f))
+    return d if d["dur"] and GUESSED not in err else dict(d, dur=counted(f))
 
 
 def probe_with_ffmpeg(f):
@@ -243,7 +245,7 @@ def probe_with_ffmpeg(f):
         raise Stop("this is not a sound or video file that ffmpeg can read: %s (%s)" % (os.path.basename(f), err.strip().splitlines()[-1][-160:] if err.strip() else "no reason given"))
     t, lines = re.search(r"Duration: (\d+):(\d\d):(\d\d\.\d+)", err), [q for q in err.splitlines() if re.match(r"\s*Stream #", q)]
     v, a = next((q for q in lines if ": Video:" in q and "attached pic" not in q), None), next((q for q in lines if ": Audio:" in q), None)
-    d = {"dur": round(int(t.group(1)) * 3600 + int(t.group(2)) * 60 + float(t.group(3)), 2) if t else counted(f), "video": bool(v), "audio": bool(a)}
+    d = {"dur": round(int(t.group(1)) * 3600 + int(t.group(2)) * 60 + float(t.group(3)), 2) if t and GUESSED not in err else counted(f), "video": bool(v), "audio": bool(a)}
     if a:                                             # "mono", "stereo", "5.1(side)", "1 channels"
         k = (re.search(r" Hz, ([\w.]+)", a) or [0, "stereo"])[1]
         d["channels"] = {"mono": 1, "stereo": 2}.get(k) or sum(int(q) for q in re.findall(r"\d+", k)) or 2
@@ -898,9 +900,10 @@ def measure(f, ss=None, t=None, song=False, voice=False, fresh=False, every=Fals
         return dict(json.load(fh), file=os.path.basename(f))
 
 
-def review(f, settings=None, ss=None, t=None, song=False, voice=False, land=None, want=None, fresh=False, every=False, words=None, since=None):
+def review(f, settings=None, ss=None, t=None, song=False, voice=False, land=None, want=None, fresh=False, every=False, words=None, since=None, music=None):
     """One file against the rules for its purpose. settings: a dict or a path to an earmark.json; without it the nearest earmark.json counts.
     words: captions or a transcript, otherwise those lying next to the file. since: an older version of the file, to see what a repair did.
+    music: the music of this film as a file of its own. With it the level under every sentence is measured and not estimated.
     Returns everything measured, plus fix (what to repair, worst first), your_ear (where a person has to listen) and need (the rules used)."""
     if not os.path.isfile(f):
         raise Stop("not found: " + f)
@@ -914,7 +917,13 @@ def review(f, settings=None, ss=None, t=None, song=False, voice=False, land=None
             R = measure(f, ss, t, False, True, fresh, every)
     if R.get("voice") and not ss:                     # a window has times of its own
         R["_words"] = transcript(f, R["dur"], words, R["voice"]["phrases"])
-    needs.judge(R, own)
+    if music and R.get("voice"):
+        if ss or t:
+            raise Stop("--music wants the whole file, without --ss and --t")
+        known, R["voice"]["_places"] = over(f, R, music, fresh)
+        mid, low = sorted(q[2] for q in known)[len(known) // 2] if known else None, min(known, key=lambda q: q[2], default=None)
+        R["voice"].update(dict(over=known, voice_minus_music_db=mid, weakest=[low[0], low[2]]) if known else {})
+    R["_own"] = needs.judge(R, own) and own
     if since:
         needs.compare(R, review(since, dict(own, **{"for": R["need"]["for"]}), ss, t, song, voice, every=every))
     if R["music"] and not R.get("unread"):
@@ -925,6 +934,55 @@ def review(f, settings=None, ss=None, t=None, song=False, voice=False, land=None
     elif land is not None or want:
         R["want"] = ["Brief: no music here that can be read, so nothing to compare or to land"]
     return R
+
+
+def over(f, R, music, fresh=False):
+    """How far every sentence stands over the music, measured with the music file itself: [[from, to, dB], ...]. And where in that file the film is, so that a
+    repair does not have to look again. Kept like every other reading."""
+    cache = os.path.join(outdir("over" + VERSION, f, music), "result.json")
+    if fresh or not os.path.isfile(cache):
+        part("listen").FFMPEG, E = ffmpeg(), types.SimpleNamespace(**globals())
+        B = part("repair").Bed(E, f, R, music, 48000, min(2, R["sound"].get("channels") or 2))
+        save(cache, json.dumps([B.levels(), [[q / B.sr for q in B.places], B.flat]]))
+    with open(cache, encoding="utf-8") as fh:
+        return json.load(fh)
+
+
+def plan(f, R, music=None):
+    """What a repair of this file takes, for an editing program that does it on its own tracks: {"edits": [...], "left": [...]}. R comes from review()."""
+    part("listen").FFMPEG, E = ffmpeg(), types.SimpleNamespace(**globals())
+    edits, left = part("repair").plan(E, f, R, music)
+    return dict(edits=[dict(e, say=part("repair").told(e, part("needs").clock)) for e in edits], left=[dict(q, what=next(x["what"] for x in R["fix"] if x["id"] == q["id"])) for q in left], _have=["music"] if music else [])
+
+
+def repair(f, R, to=None, music=None, words=None, **opt):
+    """Repairs what can be repaired in the finished file, writes it as a new one and reads that too. The old file stays. R comes from review(), and opt is what
+    else review() was given. Returns a dict: file (None when there was nothing it could do), done, left with the reason, captions, and now, the reading of the new file."""
+    if opt.get("ss") or opt.get("t"):
+        raise Stop("--repair wants the whole file, without --ss and --t")
+    part("listen").FFMPEG, E, m = ffmpeg(), types.SimpleNamespace(**globals()), part("repair")
+    q = m.run(E, f, R, to, music, words)
+    joins, moved = q.pop("joins"), q["captions"]
+    if q["file"]:
+        own, words = dict(R["_own"], **{"for": R["need"]["for"]}), moved[0] if moved else words or next(iter(m.beside(f)), None)
+        try:
+            N = review(q["file"], own, words=words, music=music, **opt)
+        except Stop:                                  # after the repair its music may be too soft to be found
+            N = review(q["file"], own, words=words, **opt)
+        q["now"], why = part("needs").compare(N, R), {x["id"]: x["why"] for x in q["left"]}
+        for x in N["fix"] if R["need"]["for"] != "study" else ():                                # what is still there, and why
+            if x["id"] in why or x["id"] in [y["id"] for y in N["since"]["left"]]:
+                held = x["id"] in ("loudness", "odd_one") and any(e.get("short_db") for e in q["done"])
+                x["why"] = why.get(x["id"], "its peaks stand so far over the rest that a limiter would flatten the sound. Take them down in the mix first" if held else "it is better than it was, as far as this recording allows. The rest needs a new one")
+        q["left"] = [{k: x[k] for k in ("id", "what", "why")} for x in N["fix"] if "why" in x]
+        ear, did, said = [[t, "a cut is here now. Is it smooth?"] for t in joins[:3]], [e["do"] for e in q["done"]], (N.get("voice") or {}).get("phrases")
+        duck = next((e for e in q["done"] if e["do"] == "gain" and e["track"] == "music"), None)
+        if duck:
+            ear = ear[:2] + [[round(part("repair").moved(duck["from"], [[e["from"], e["to"]] for e in q["done"] if e["do"] == "cut"]), 2), "the music goes down here now. Does it sound natural?"]]
+        if said and {"denoise", "dehum"} & set(did):
+            ear = ear[:2] + [[said[0][0], "hum or noise was taken out. Does the voice still sound like itself?"]]
+        N["your_ear"] = sorted(ear + [p for p in N["your_ear"] if all(abs(p[0] - t) > 1 for t, _ in ear)][:4 - len(ear)])
+    return q
 
 
 def view(f, R, to=True, since=None, opt=None):
@@ -947,14 +1005,31 @@ def report(R, full=False, fixes=False):
     return part("listen").report(R, full, fixes)
 
 
-def files_in(paths):
-    """Files as given, folders as the sound and video files in them."""
+def told(R, full=False, fixes=False):
+    """report(), and what the repair did when there was one."""
+    q, p = R.get("repair"), R.get("plan")
+    if not (q or p):
+        return report(R, full, fixes)
+    if p or not q["file"]:                            # the reasons stand with the faults
+        why = {x["id"]: x["why"] for x in (p or q)["left"]}
+        R = dict(R, fix=[dict(x, why=why[x["id"]]) if x["id"] in why else x for x in R["fix"]])
+    out, clock = [report(R, fixes=True)], part("needs").clock
+    if p:
+        return "\n".join(out + ["PLAN %s, nothing is written" % ("%d edits" % len(p["edits"]) if len(p["edits"]) != 1 else "1 edit")] + part("repair").short(p["edits"], clock, p["_have"]))
+    if not q["file"]:
+        return "\n".join(out + ["REPAIRED nothing, no file is written. " + ("None of this can be repaired in the finished file" if R["fix"] else "There is nothing to repair")])
+    out += ["REPAIRED " + q["file"], "The old file is as it was. Done:"] + part("repair").short(q["done"], clock, ("music", "project"))
+    return "\n".join(out + ["CAPTIONS moved along: " + c for c in q["captions"]] + (["NOTE " + q["note"]] if "note" in q else []) + [report(q["now"], full, fixes)])
+
+
+def files_in(paths, repaired=True):
+    """Files as given, folders as the sound and video files in them. repaired=False leaves out what an earlier --repair wrote there."""
     out = []
     for p in paths:
         if os.path.isdir(p):
             for d, sub, names in os.walk(p):
                 sub[:] = sorted(q for q in sub if not q.startswith(".") and q != "node_modules")
-                out += [os.path.join(d, q) for q in sorted(names) if q.lower().endswith(MEDIA) and not q.startswith(".")]
+                out += [os.path.join(d, q) for q in sorted(names) if q.lower().endswith(MEDIA) and not q.startswith(".") and (repaired or not re.search(r"-repaired(-\d+)?\.\w+$", q))]
         else:
             out.append(p)
     return out
@@ -970,8 +1045,8 @@ def together(files, words, **opt):
             job.wait()
 
 
-def many(files, go, as_json):
-    """One line per file, and at the end which ones stand out from the rest in loudness. Returns how many need work."""
+def many(files, go, as_json, mend=None):
+    """One line per file, and at the end which ones stand out from the rest in loudness. mend repairs a file. Returns how many need work, after the repair if there was one."""
     rows, clock = [], part("needs").clock
     for f in files:
         try:
@@ -986,13 +1061,21 @@ def many(files, go, as_json):
             d = R["sound"]["lufs"] - mid
             if abs(d) >= 3 and not {"odd_one", "*"} & set(R["need"]["leave"]):
                 R["fix"].append(dict(id="odd_one", at=None, what="%.0f dB %s THAN THE OTHER FILES" % (abs(d), "LOUDER" if d > 0 else "QUIETER"), do="Bring it to %.1f LUFS like the rest" % mid, gain_db=round(-d, 1)))
-    bad = sum(1 for _, R in rows if R["fix"] or "error" in R)
+    for f, R in rows if mend else ():
+        if R["fix"]:
+            try:
+                R["repair"] = mend(f, R)
+            except Stop as e:
+                R["repair"] = dict(file=None, done=[], left=[], captions=[], error=str(e))
+    after = lambda R: (R.get("repair") or {}).get("now", R)
+    bad = sum(1 for _, R in rows if after(R)["fix"] or "error" in R)
     if as_json:
         for f, R in rows:
-            print(json.dumps(dict(R, path=f), separators=(",", ":"), default=float))
+            print(as_line(dict(R, path=f)))
         return bad
     wide = min(44, max(len(R["file"]) for _, R in rows))
-    print("EARMARK %d files, %s" % (len(rows), "%d to work on" % bad if bad else "nothing to repair"))
+    made = sum(1 for _, R in rows if (R.get("repair") or {}).get("file"))
+    print("EARMARK %d files, %s" % (len(rows), "%d repaired, %s" % (made, "%d still to work on" % bad if bad else "nothing left to do") if made else "%d to work on" % bad if bad else "nothing to repair"))
     for f, R in rows:
         name = R["file"] if len(R["file"]) <= wide else R["file"][:wide - 9] + "..." + R["file"][-6:]
         print("%-4s %-*s %7s  %s  %s" % ("FIX" if R["fix"] else "??" if "error" in R else "ok", wide, name, clock(R["dur"]), "%6.1f LUFS" % R["sound"]["lufs"] if R["sound"].get("lufs") is not None else "   no level", R.get("error") or R["need"]["for"]))
@@ -1000,7 +1083,18 @@ def many(files, go, as_json):
             print("       %s. %s." % (q["what"], q["do"]))
         if len(R["fix"]) > 3:
             print("       and %d more" % (len(R["fix"]) - 3))
+        q = R.get("repair")
+        if q:
+            print("    => " + (part("listen").progress(q["now"]["since"]).replace("SINCE %s " % R["file"], os.path.basename(q["file"]) + ":", 1) if q["file"] else q.get("error") or "not repaired: none of this can be done in the finished file"))
+            for x in q["left"] + [x for x in q.get("now", {}).get("fix", []) if x["id"] not in [y["id"] for y in q["left"]]]:
+                print("       left: %s. %s." % (x["what"], x.get("why") or x["do"]))
     return bad
+
+
+def as_line(R):
+    """A reading as one line of JSON. What begins with an underscore is for this program only."""
+    hide = lambda q: {k: hide(v) if k in ("repair", "now", "voice", "plan") and isinstance(v, dict) else v for k, v in q.items() if k[0] != "_"}
+    return json.dumps(hide(R), separators=(",", ":"), default=float)
 
 
 def save(path, text):
@@ -1031,7 +1125,7 @@ def bundle(to, names=True):
     if os.path.realpath(d) == HERE:
         raise Stop("that is this very folder")
     os.makedirs(d, exist_ok=True)
-    for q in ("__init__.py", "earmark.py", "listen.py", "needs.py", "view.py", "view.html", "voice.npz", "LICENSES.md") + (("names.npz",) if names else ()):
+    for q in ("__init__.py", "earmark.py", "listen.py", "needs.py", "view.py", "view.html", "repair.py", "voice.npz", "LICENSES.md") + (("names.npz",) if names else ()):
         shutil.copyfile(os.path.join(HERE, q), os.path.join(d, q))
     if not names and os.path.isfile(os.path.join(d, "names.npz")):
         os.remove(os.path.join(d, "names.npz"))
@@ -1067,6 +1161,8 @@ def selftest():
         R = review(click, {"for": "short", "loudness": -40, "length": 5}, fresh=True)
         ids = [q["id"] for q in R["fix"]]
         bad += [] if {"length", "loudness"} <= set(ids) and not review(click, {"for": "study"})["fix"] else ["the rules: got %s" % ids]
+        todo = plan(click, R)
+        bad += [] if "level" in [e["do"] for e in todo["edits"]] and "length" in [q["id"] for q in todo["left"]] else ["the repair plan: got %s" % todo]
         shutil.rmtree(outdir("review", click), ignore_errors=True)
     for d in (tmp, o1, o2, o3):
         shutil.rmtree(d, ignore_errors=True)
@@ -1075,6 +1171,7 @@ def selftest():
 
 
 USAGE = """usage: earmark.py FILE or FOLDER ... [--for PURPOSE] [--config FILE or JSON] [--ignore id,id] [--full | --fixes | --json] [--strict] [--fresh]
+                  [--repair | --repair=NEW_FILE | --repair=FOLDER/] [--plan] [--music MUSIC_FILE]
                   [--close] [--view | --view=PAGE.html | --view=FOLDER/] [--since OLDER_FILE] [--words CAPTIONS.srt or TRANSCRIPT.json]
                   [--ss S --t SECONDS] [--land SECOND] [--want bpm=92,key=Am,hit=12.4,end=30] [--song | --voice] [--every-frame]
        earmark.py check FILE [--ss S --t SECONDS] | ab PLAIN SHAPED | captions VOICE_TRACK SUBS.srt | beats MUSIC [VIDEO]
@@ -1097,9 +1194,9 @@ def main():
     a, opt, i = [], {}, 1
     while i < len(sys.argv):
         k, eq, v = sys.argv[i].partition("=")
-        if k == "--view":
-            opt["view"] = v or True
-        elif k in ("--ss", "--t", "--land", "--want", "--for", "--config", "--ignore", "--since", "--words"):
+        if k in ("--view", "--repair"):
+            opt[k[2:]] = v or True
+        elif k in ("--ss", "--t", "--land", "--want", "--for", "--config", "--ignore", "--since", "--words", "--music"):
             if not eq:
                 i += 1
                 if i >= len(sys.argv):
@@ -1109,7 +1206,7 @@ def main():
         else:
             a.append(sys.argv[i])
         i += 1
-    flag = {k: k in a for k in ("--fresh", "--json", "--song", "--voice", "--full", "--strict", "--no-names", "--every-frame", "--fixes", "--close")}
+    flag = {k: k in a for k in ("--fresh", "--json", "--song", "--voice", "--full", "--strict", "--no-names", "--every-frame", "--fixes", "--close", "--plan")}
     a, fresh = [x for x in a if x not in flag], flag["--fresh"]
     if {"--version", "-v"} & set(a):
         print("earmark " + VERSION)
@@ -1134,34 +1231,48 @@ def main():
     if not a or any(x.startswith("--") for x in a) or a[0] in need and len(a) < need[a[0]]:
         sys.exit(USAGE)
     if a[0] not in need:
-        files = files_in(a)
+        files = files_in(a, "repair" not in opt)
         needs = part("needs")
         for f in files:
             if not os.path.isfile(f):
                 raise Stop("not found: " + f)
         if not files:
             raise Stop("no sound or video files in " + ", ".join(a))
-        for k in ("view", "since", "words"):
+        mend, folder = opt.get("repair"), str(opt.get("repair", "")).endswith(("/", os.sep)) or os.path.isdir(str(opt.get("repair", "")))
+        for k in ("view", "since", "words", "music"):
             if k in opt and len(files) != 1:
                 raise Stop("--%s wants one file, not %d" % (k, len(files)))
-        if "since" in opt and not os.path.isfile(opt["since"]):
-            raise Stop("not found: " + opt["since"])
+        if flag["--plan"] and len(files) != 1 or mend and mend is not True and not folder and len(files) != 1:
+            raise Stop("--plan wants one file, not %d" % len(files) if flag["--plan"] else "for several files --repair wants a folder: --repair=%s/" % mend)
+        if mend and "since" in opt:
+            raise Stop("--repair compares with the old file by itself, leave out --since")
+        for k in ("since", "music"):
+            if k in opt and not os.path.isfile(opt[k]):
+                raise Stop("not found: " + opt[k])
         how = dict(ss=opt.get("ss"), t=opt.get("t"), song=flag["--song"], voice=flag["--voice"], every=flag["--every-frame"])
-        go = lambda f: review(f, needs.settings(f, opt.get("config"), **{k: opt.get(k) for k in ("for", "ignore")}), land=opt.get("land"), want=opt.get("want"), fresh=fresh and len(files) == 1, words=opt.get("words"), since=opt.get("since"), **how)
+        go = lambda f: review(f, needs.settings(f, opt.get("config"), **{k: opt.get(k) for k in ("for", "ignore")}), land=opt.get("land"), want=opt.get("want"), fresh=fresh and len(files) == 1, words=opt.get("words"), since=opt.get("since"), music=opt.get("music"), **how)
+        mended = lambda f, R: repair(f, R, None if mend is True else mend, opt.get("music"), opt.get("words"), **how)
         if len(files) == 1:
-            R = go(files[0])
+            R, f, old = go(files[0]), files[0], opt.get("since")
+            last = R
+            if flag["--plan"]:
+                R["plan"] = plan(f, R, opt.get("music"))
+            elif mend:
+                R["repair"] = mended(f, R)
+                if R["repair"]["file"]:               # what follows is about the new file, next to the old one
+                    f, last, old = R["repair"]["file"], R["repair"]["now"], f
             if "view" in opt:
-                R["view"] = view(files[0], R, opt["view"], opt.get("since"), how)
+                R["view"] = view(f, last, opt["view"], old, how)
             if flag["--close"]:
-                R["close"] = close(files[0], R, how)
-            print(json.dumps({k: q for k, q in R.items() if k not in ("_words", "_old")}, separators=(",", ":"), default=float) if flag["--json"] else report(R, flag["--full"], flag["--fixes"]) + "".join("\n%s %s" % (k.upper(), R[k]) for k in ("close", "view") if R.get(k)))
-            bad = len(R["fix"])
+                R["close"] = close(f, last, how)
+            print(as_line(R) if flag["--json"] else told(R, flag["--full"], flag["--fixes"]) + "".join("\n%s %s" % (k.upper(), R[k]) for k in ("close", "view") if R.get(k)))
+            bad = len(last["fix"])
         else:
             for f in files if fresh else ():
                 if os.path.isfile(kept(f, **how)):
                     os.remove(kept(f, **how))
             together(files, [q for k in ("for", "config", "ignore", "ss", "t") if k in opt for q in ("--" + k, opt[k])] + [k for k in ("--song", "--voice", "--every-frame") if flag[k]], **how)
-            bad = many(files, go, flag["--json"])
+            bad = many(files, go, flag["--json"], mended if mend else None)
         return 3 if bad and flag["--strict"] else 0
     files = a[1:3] if a[0] == "beats" else a[1:need[a[0]]]
     for f in files:
