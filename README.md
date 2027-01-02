@@ -1,6 +1,6 @@
 # earmark: check audio and video files, know what to repair and at which second
 
-[![tests](https://github.com/ecodrix/earmark/actions/workflows/test.yml/badge.svg)](https://github.com/ecodrix/earmark/actions/workflows/test.yml) [![MIT licence](https://img.shields.io/badge/licence-MIT-171d4f)](LICENSE) [![release](https://img.shields.io/github/v/release/ecodrix/earmark?color=171d4f)](https://github.com/ecodrix/earmark/releases) [![sponsor](https://img.shields.io/badge/sponsor-on_GitHub-171d4f)](https://github.com/sponsors/dhanesh1232)
+[![tests](https://github.com/ecodrix/earmark/actions/workflows/test.yml/badge.svg)](https://github.com/ecodrix/earmark/actions/workflows/test.yml) [![MIT licence](https://img.shields.io/badge/licence-MIT-171d4f)](LICENSE) [![release](https://img.shields.io/github/v/release/ecodrix/earmark?color=171d4f)](https://github.com/ecodrix/earmark/releases) [![PyPI](https://img.shields.io/pypi/v/earmark?color=171d4f)](https://pypi.org/project/earmark/) [![sponsor](https://img.shields.io/badge/sponsor-on_GitHub-171d4f)](https://github.com/sponsors/dhanesh1232)
 
 Ears and eyes for AI agents, scripts and creators. Give earmark a sound or video file and it names what is wrong, and at which second: dead air, music over the voice, loudness (LUFS), hum, noise, black frames, cuts beside the beat. Then it repairs what a finished file lets it repair, and checks its own work. It also makes things: a voice mixed with its music, cuts on the beat, captions from a script. It works as a skill in Claude Code, Codex and Cursor, as a command, and inside your own app. Everything runs on your machine with ffmpeg and numpy.
 
@@ -26,10 +26,10 @@ npx skills add ecodrix/earmark
 **A terminal**
 
 ```bash
-pipx install "earmark[ffmpeg] @ git+https://github.com/ecodrix/earmark"
+pipx install "earmark[ffmpeg]"
 ```
 
-**Claude app:** add `earmark.skill` from the [releases](https://github.com/ecodrix/earmark/releases) as a skill. **Your own app:** [one command copies it in](#put-it-in-an-app).
+**Claude app:** add `earmark.skill` from the [releases](https://github.com/ecodrix/earmark/releases) as a skill. **Your own app:** `pip install earmark`, or [one command copies it in](#put-it-in-an-app).
 
 It needs Python 3.8 or newer, numpy and ffmpeg, on Linux, Mac or Windows. What is missing, `earmark setup` fetches into a private folder. Once per machine: `earmark selftest`.
 
