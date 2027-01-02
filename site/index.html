@@ -97,12 +97,33 @@ earmark tea-ad.mp4 --repair --music music.wav
 </div>
 </section>
 
+<section id="make">
+<h2>Let it make the mix, the cuts and the captions</h2>
+<figure class="wide"><picture><source media="(max-width: 700px)" srcset="pictures/make-phone.svg" width="560" height="506"><img src="pictures/make.svg" width="1160" height="446" loading="lazy" decoding="async" alt="Four film pictures change on the beat before each sentence. Each caption begins with its sentence. The music lies 17 dB under the voice, comes up by 8 dB in the pause and fades out at the end"></picture><figcaption>One voice, one song and one script went in</figcaption></figure>
+<div class="run">
+<p>The same ears help before there is a finished file. Give it the voice and the song, and it lays the music under the voice by one rule: 17 dB under every sentence, lower where the song swells, up in the pauses, out by a fade.</p>
+{{code sh}}
+earmark mix voice.wav song.mp3 --for short
+{{end}}
+<div class="rows"><table class="stack">
+<thead><tr><th>You have</th><th>It gives you</th></tr></thead>
+<tbody>
+<tr><th scope="row">A voice and a song, no pictures yet</th><td>Where the cuts go: a shot for every sentence, on the beat and on the drop. <code>earmark shots</code></td></tr>
+<tr><th scope="row">A voice and its script</th><td>Captions, in any language, with no speech-to-text. <code>earmark words --write</code></td></tr>
+<tr><th scope="row">A script and a transcript</th><td>Words that are missing, added or other, with the second. Telugu or Hindi typed in English letters is compared with its own script. <code>earmark words --heard</code></td></tr>
+<tr><th scope="row">Captions that come late</th><td>What is wrong with them, and the same lines again, on the voice. <code>earmark captions --repair</code></td></tr>
+</tbody>
+</table></div>
+<p>An editor that mixes on its own tracks takes the plan: the gain of the music as seconds and dB. <a href="{{repo}}/blob/main/skills/earmark/references/make.md">What each one does, and how well</a></p>
+</div>
+</section>
+
 <section>
 <h2>Ears for a coding agent</h2>
 <div class="run">
 <p>Claude Code reads text and pictures, not sound. Ask it about an MP3 and it has to guess. With earmark installed it runs the check by itself whenever it makes or changes a sound or video file, and repairs what it finds before you get the file. <a href="can-claude-listen-to-audio/">What works for Claude and audio, and what does not</a></p>
 <p>With <code>--close</code> it gets one picture of every fault: what is on the screen before, in and after it, and how voice and music stand there. With <code>--since</code> it checks its own work: what is repaired, what is left, what is new.</p>
-<p>The same skill works in Codex, Cursor and every other agent that reads skills. An app can call it too: every fault comes as JSON with an id, a second and the numbers for a repair.</p>
+<p>Codex, Gemini CLI, Cursor and others can also start it as a tool server, <code>earmark mcp</code>, on your machine and with no port open. The same skill works in Codex, Cursor and every other agent that reads skills. An app can call it too: every fault comes as JSON with an id, a second and the numbers for a repair.</p>
 </div>
 <figure class="wide"><img src="close.png" width="1400" height="734" loading="lazy" decoding="async" alt="Four rows, one per fault of the tea ad. Each has four film frames around the fault and the waves of voice and music with the bad stretch in red"><figcaption>What an agent sees with <code>--close</code></figcaption></figure>
 </section>
@@ -164,6 +185,14 @@ earmark selftest
 {{end}}
 <h3>Claude app</h3>
 <p>Download <code>earmark.skill</code> from the <a href="{{repo}}/releases">releases</a> and add it as a skill.</p>
+<h3>As tools in Codex, Gemini CLI or Cursor</h3>
+{{code sh}}
+codex mcp add earmark -- earmark mcp
+gemini mcp add earmark earmark mcp
+{{end}}
+<p>Cursor and others take <code>{"mcpServers": {"earmark": {"command": "earmark", "args": ["mcp"]}}}</code>.</p>
+<h3>In a build</h3>
+<p><code>uses: ecodrix/earmark@v3.4</code> checks the sound and video files of a repository in a GitHub workflow. <a href="{{repo}}/blob/main/skills/earmark/references/apps.md#8-in-a-build">How</a></p>
 <h3>Inside your own app</h3>
 <p>One command copies it into your project and tests the copy. The MIT licence lets you sell what you build. <a href="{{repo}}/blob/main/skills/earmark/references/apps.md">How to call it from Node or Python</a></p>
 </div>
@@ -200,7 +229,7 @@ earmark selftest
 <div class="run">
 <details><summary>Is anything uploaded?</summary><p>No. It runs on your computer with ffmpeg and two small models that come with it. No account, no key, no network.</p></details>
 <details><summary>Can it repair the file for me?</summary><p>Yes, with <code>--repair</code>: silence and black holes, loudness, quiet lines, hum and steady noise. It writes a new file and never touches yours. What it cannot repair, such as a word that is cut off, it names with the reason. With <code>--plan</code> it only says what it would do.</p></details>
-<details><summary>Does it check what is said?</summary><p>No. Words and pronunciation need speech-to-text. earmark tells how loud, how clear and how even the voice is.</p></details>
+<details><summary>Does it check what is said?</summary><p>With a transcript, yes: it compares your script with what a speech-to-text program heard and names every word that is missing, added or other. Pronunciation it cannot judge.</p></details>
 <details><summary>Can it tell whether the music is good?</summary><p>No, and it says so. It gives you up to four places to listen to, usually less than a minute in all.</p></details>
 <details><summary>What may I do with it?</summary><p>Everything the MIT licence allows: use it at work, change it, put it into a product you sell. One of the two models, the one that guesses instruments, learned from music collections with terms of their own. For a product you can leave it out.</p></details>
 <details><summary>Who speaks in the clip?</summary><p>Nobody. The voice is Kokoro, an open speech model, and the music is made from formulas. The four mistakes were put in on purpose, and the reading under it is what earmark printed.</p></details>

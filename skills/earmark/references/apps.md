@@ -2,7 +2,7 @@
 
 For whoever builds it into a product: a video editor, a podcast tool, a render pipeline, a test. Everything runs on the machine the app runs on. No server, no key, no upload.
 
-Contents: 1 put it in, 2 call it, 3 what comes back, 4 act on it, 5 show it, 6 ship it. The repair and its plan: `repair.md`.
+Contents: 1 put it in, 2 call it, 3 what comes back, 4 act on it, 5 show it, 6 ship it, 7 as tools for an agent, 8 in a build. The repair and its plan: `repair.md`. Mixing, cuts, words and captions: `make.md`.
 
 ## 1. Put it in
 
@@ -90,7 +90,6 @@ Keys are added from version to version and never renamed. Ignore what you do not
 | `late_start`, `silent_end` | Trim `cut_s` |
 | `off_beat`, `missed_moment` | Slide the music by `move_s`, later when positive |
 | `join` | Cut the loop to `cut_to_s` |
-
 | `hum`, `noise`, `one_side`, `cancels` | Only in the plan: `dehum`, `denoise`, `copy_side`, `flip_side` |
 
 Ask before a repair that changes the content. Black, silence and a held picture can be meant.
@@ -109,3 +108,44 @@ Ask before a repair that changes the content. Black, silence and a held picture 
 - ffmpeg has its own licence, LGPL or GPL depending on the build. earmark only starts it as a program.
 - After an update run `earmark.py selftest` once.
 - People's recordings stay on the machine, but results are kept: clear `EARMARK_DIR` when a user deletes a project.
+
+## 7. As tools for an agent
+
+`earmark mcp` is a tool server on stdin and stdout for programs that speak the Model Context Protocol. It answers both ways of opening, with the handshake (up to 2025-11-25) and without (2026-07-28). It opens no port and sends nothing anywhere.
+
+```bash
+claude mcp add earmark -- earmark mcp                 # Claude Code
+codex mcp add earmark -- earmark mcp                  # Codex
+gemini mcp add earmark earmark mcp                    # Gemini CLI
+```
+
+```json
+{ "mcpServers": { "earmark": { "command": "earmark", "args": ["mcp"] } } }
+```
+
+The second form is for Cursor (`.cursor/mcp.json`), Claude Desktop, Gemini CLI (`settings.json`) and most others. It wants `earmark` on the PATH, as `pipx` puts it there. Without that: `"command": "python3", "args": ["/full/path/to/earmark.py", "mcp"]`.
+
+| Tool | Does | Writes a file |
+|---|---|---|
+| `listen` | The review as text, and the faults as data | no |
+| `plan_repair` | The edits of a repair, nothing written | no |
+| `repair` | A repaired copy, and its review | new one |
+| `mix` | A voice with its music, or only the plan | new one |
+| `shots` | Where the cuts go | no |
+| `check_script` | A script against a transcript | no |
+| `write_captions` | Captions or word times from a script | new one |
+| `check_captions` | Captions against the voice, written again when asked | new one |
+| `view` | The page of section 5 | new one |
+
+A tool works on any path the program that starts it may read. What it cannot do comes back as a sentence, and the server goes on.
+
+## 8. In a build
+
+```yaml
+- uses: ecodrix/earmark@v3.4
+  with:
+    files: public/audio marketing/reel.mp4
+    for: video            # left out: the earmark.json of the folder, or a guess
+```
+
+The job fails when something is to be repaired, and the faults stand in the summary of the run. `fail: false` only reports. The step has an output, `faults`, `true` or `false`. In any other build: `earmark FILES --fixes --strict`, exit code 3.

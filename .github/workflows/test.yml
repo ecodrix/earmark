@@ -32,3 +32,25 @@ jobs:
         run: sudo apt-get update -q && sudo apt-get install -qy ffmpeg
       - run: python -m pip install -q numpy imageio-ffmpeg
       - run: python -m unittest discover tests
+
+  action:
+    name: the action, on a file with a fault
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+      - name: A tone that is far too quiet for a podcast
+        run: |
+          python -m pip install -q imageio-ffmpeg
+          "$(python -c 'import imageio_ffmpeg; print(imageio_ffmpeg.get_ffmpeg_exe())')" -v error -f lavfi -i "sine=f=330:d=20" -af "volume=-30dB" quiet.wav
+      - id: earmark
+        uses: ./
+        with:
+          files: quiet.wav
+          for: podcast
+          fail: false
+      - name: It found the fault and did not fail the job
+        run: test "${{ steps.earmark.outputs.faults }}" = "true"

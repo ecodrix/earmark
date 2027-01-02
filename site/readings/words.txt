@@ -1,0 +1,5 @@
+WORDS script.txt against heard.json  18 words in the script, 17 heard, 89% of the script is there
+FIX
+1 OTHER WORDS at 0:03.4: "glass", the script says "cup". Say the line again if the script is right, or correct the script.
+2 WORDS MISSING at 0:06.2: "clock". The script says: set your alarm [clock] Six o'clock Sharp. Say the line again, or take the words out of the script.
+NOT JUDGED how the words are pronounced

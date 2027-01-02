@@ -101,11 +101,21 @@ FIX nothing found</code></pre></div>
 <section>
 <h2>Make room for the voice</h2>
 <div class="run">
-<p>Lower the music while somebody speaks and let it come back in the pauses. With the two tracks, ffmpeg does it in one line:</p>
+<p>Lower the music while somebody speaks and let it come back in the pauses. With the two tracks, one command does it: 17 dB under every sentence, lower where the song swells, up in the pauses, out by a fade, and loudness for the purpose.</p>
+<div class="code has-copy"><pre><code>earmark mix voice.wav music.wav --for short</code></pre></div>
+<div class="sheet read"><pre><code>MIXED tea-voice-mixed.wav
+The files you gave are as they were. Done:
+- Music under the voice, 0:00.0 to 0:12.6, turned down 13 dB: the voice stands 17 dB over it
+- Music 8 dB up where nobody speaks: 0:07.2 to 0:09.3
+- Music fades out, 0:11.3 to 0:12.6
+- Loudness to -14 LUFS. Peaks at most -1.5 dBTP
+EARMARK tea-voice-mixed.wav  0:12.6  voice over music. Checked as short
+FIX nothing found</code></pre></div>
+<p>With <code>--plan</code> nothing is written and you get the gain of the music as seconds and dB, to draw into your editor. With ffmpeg alone it is a compressor that listens to the voice:</p>
 <div class="code has-copy"><pre><code>ffmpeg -i voice.wav -i music.wav -filter_complex \
   "[0:a]asplit[v][key];[1:a][key]sidechaincompress=threshold=0.03:ratio=8:attack=20:release=400[bed];[v][bed]amix=inputs=2:normalize=0:duration=first" \
   mix.wav</code></pre></div>
-<p>Then check the mix again. <code>earmark mix.wav --for short --fixes</code> prints only what is still wrong.</p>
+<p>A compressor knows how loud the voice is, not when a sentence begins, so it is late for the first word and pumps between two. Check that mix: <code>earmark mix.wav --for short --fixes</code> prints only what is still wrong.</p>
 </div>
 </section>
 
@@ -125,7 +135,7 @@ FIX nothing found</code></pre></div>
 
 <footer>
 <div>
-<p>earmark 3.3 by <a href="https://ecodrix.com">ECODrIx</a>. Free under the MIT licence.</p>
+<p>earmark 3.4 by <a href="https://ecodrix.com">ECODrIx</a>. Free under the MIT licence.</p>
 <p><a href="https://github.com/ecodrix/earmark">Code</a></p>
 <p><a href="https://github.com/ecodrix/earmark/releases">Releases</a></p>
 <p><a href="https://github.com/ecodrix/earmark/issues">Tell us what it got wrong</a></p>

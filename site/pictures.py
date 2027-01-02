@@ -305,6 +305,62 @@ def flow():
     picture("how-it-works-phone", w, y + 274, body, STEPS)
 
 
+def make():
+    """One voice, one song and one script go in. The cuts, the captions and the music on its line come out. All of it as earmark made it."""
+    d = D["make"]
+    told = "A mix made by earmark: four film pictures that change on the beat before each sentence, a caption under each, the voice in yellow, and the music in blue under a line that is 17 dB down while somebody speaks, 8 dB higher in the pause, and fades out at the end."
+    for name, w, size, y0 in (("make", 1160, 17, 20), ("make-phone", 560, 20, 20)):
+        tall = name != "make"
+        x0, x1 = (20, w - 20) if tall else (150, w - 24)
+        s, fh, y, body = Stretch(d, x0, x1), 58 if tall else 92, y0, "".join(map(scene, range(4)))
+        name_of = lambda t, at: say(t, 24, at, 18, DIM, "text") if not tall else ""
+        over = lambda t, at: say(t, x0, at, size, DIM, "text") if tall else ""
+        # the cuts
+        body += over("Cuts, on the beat before each sentence", y + 16)
+        y += 30 if tall else 6
+        body += name_of("Cuts", y + fh / 2 + 6)
+        for i, (a, b, _) in enumerate(d["shots"]):
+            body += frame(i, s.x(a) + 1, y, s.x(b) - s.x(a) - 2, fh)
+        y += fh + 8
+        body += "".join('<rect x="%s" y="%s" width="2" height="%s" rx="1" fill="%s" opacity="%s"/>' % (n(s.x(t) - 1), n(y), 14 if any(abs(t - a) < .06 for a, *_ in d["shots"][1:]) else 7, VOICE if any(abs(t - a) < .06 for a, *_ in d["shots"][1:]) else DIM, 1 if any(abs(t - a) < .06 for a, *_ in d["shots"][1:]) else .6) for t in d["beats"])
+        y += 30
+        # the captions: each begins where its sentence begins
+        body += over("Captions, timed from the script", y + 12)
+        y += 24 if tall else 0
+        high, starts = 44, [q[0] for q in d["said"]] + [1e9]
+        body += name_of("Captions", y + high / 2 + 6)
+        for k, ((a, _), (*_, t)) in enumerate(zip(d["said"], d["shots"])):
+            p, words, rows, z = s.x(a), t.split(), [t], 15 if tall else 16
+            room = min(s.x1, s.x(starts[k + 1]) - 5) - p - 14
+            if width(t, z) > room:                    # in two lines, and smaller when it has to be
+                cut = min(range(1, len(words)), key=lambda c: max(width(" ".join(words[:c]), z), width(" ".join(words[c:]), z)))
+                rows = [" ".join(words[:cut]), " ".join(words[cut:])]
+                while max(width(r, z) for r in rows) > room:
+                    z -= .25
+            q = p + max(width(r, z) for r in rows) + 14
+            body += '<rect x="%s" y="%s" width="%s" height="%s" rx="5" fill="#fff" fill-opacity=".94"/>' % (n(p), n(y), n(q - p), high)
+            body += "".join(say(r, p + 7, y + (27 if len(rows) == 1 else 18 + 17 * i), z, "#171d4f") for i, r in enumerate(rows))
+        y += high + 16
+        # the voice
+        body += over("Voice, as it was", y + 12)
+        y += 22 if tall else 0
+        body += lanes(w, (y - 4, 82)) + name_of("Voice", y + 42) + "".join(s.clip(0, a, b, y, 74, VOICE) for a, b in d["said"])
+        y += 92
+        # the music and its line
+        h = 118
+        body += over("Music, and how loud it may be", y + 14)
+        y += 24 if tall else 0
+        body += lanes(w, (y - 4, h + 8)) + name_of("Music", y + 62) + s.clip(2, 0, d["b"], y, h, MUSIC)
+        low, high = min(g for t, g in d["curve"] if t < d["done"][-1]["from"]), max(g for _, g in d["curve"])
+        up = lambda g: min(y + h - 9, y + 58 + (low - g) * 2.6) if g < low else y + 58 - (g - low) / (high - low) * 38
+        line = "L".join("%s %s" % (n(s.x(t)), n(up(g))) for t, g in d["curve"])
+        body += '<path d="M%s" fill="none" stroke="#0e1233" stroke-width="7" stroke-linejoin="round" opacity=".55"/><path d="M%s" fill="none" stroke="#fff" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>' % (line, line)
+        lift = next(e for e in d["done"] if e["do"] == "lift")["where"][0]
+        body += say("17 dB under the voice", s.x(.35), up(low) - 11, size - (2 if tall else 0), TEXT) + say("8 dB up", (s.x(lift[0]) + s.x(lift[1])) / 2, up(high) + 23, size - (2 if tall else 0), TEXT, "bold", "middle")
+        body += say("fades out", s.x1 - 8, up(low) - 11, size - (2 if tall else 0), TEXT, "bold", "end")
+        picture(name, w, int(y + h + 20), body, told)
+
+
 def purposes():
     rows = [("short", "Reel, short, ad"), ("video", "YouTube, course"), ("podcast", "Podcast, interview"), ("tv", "European television"), ("tv-us", "American television"), ("audiobook", "ACX and Audible")]
     told = "For each purpose the loudness that is accepted and the longest silence: a short -14 LUFS and 0.8 seconds, a podcast -16 and 3 seconds, television -23 and -24, an audiobook -23 to -18 dB RMS."
@@ -349,6 +405,6 @@ def speed():
 
 
 if __name__ == "__main__":
-    for draw in (dead_air, crowded, quiet, black, beat, loud, flow, purposes, speed):
+    for draw in (dead_air, crowded, quiet, black, beat, loud, flow, make, purposes, speed):
         if len(sys.argv) < 2 or draw.__name__ in sys.argv[1:]:
             draw()

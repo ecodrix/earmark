@@ -17,7 +17,7 @@ view.py draws, repair.py repairs."""
 import sys, os, re, glob, json, time, types, shutil, subprocess, hashlib, tempfile, threading, importlib.util
 from concurrent.futures import ThreadPoolExecutor
 
-VERSION = "3.3"
+VERSION = "3.4"
 HERE, WIN = os.path.dirname(os.path.realpath(__file__)), os.name == "nt"
 
 
@@ -623,8 +623,9 @@ def ab(fa, fb):
     return d, od
 
 
-def captions(media, sub):
-    """Do caption cues sit on speech? Run on the voice track, not the music mix."""
+def captions(media, sub, repair=None):
+    """Do caption cues sit on speech? Run on the voice track, not the music mix. repair: True, a new file name or a folder ending in a slash. Then the lines
+    are written again, moved onto the voice and shown long enough to read. The captions given stay."""
     p = probe(media)
     od = outdir("cap", media, sub)
     # A recording with room noise never drops under a fixed -40 dB, so the bar sits just above its own quiet moments.
@@ -655,7 +656,70 @@ def captions(media, sub):
                  ([f"{round(sum(v[1] for v in bare), 1)}s of speech with no caption, {len(bare)} spots"] if bare else []) + \
                  ([f"captions {abs(med)} ms {'late' if med > 0 else 'early'} overall"] if med is not None and abs(med) > 150 else []) + \
                  (["cues run past the media end"] if cues and cues[-1][1] > p["dur"] + 0.2 else [])
+    m, talk = part("words"), (review(media, {"for": "take"}).get("voice") or {}).get("phrases") or speech               # the speech detector knows a voice from a noise, the level alone does not
+    lines, d["fix"], off, d["word_by_word"] = m.captions(types.SimpleNamespace(**globals()), media, sub, talk, p["dur"])
+    d["offset_ms"] = int(round(off * 1000))
+    if repair:
+        if not d["fix"]:
+            d["repaired"] = None                      # nothing to move: no file
+        else:
+            name, ext = os.path.splitext(os.path.basename(sub))
+            to = repair if isinstance(repair, str) and not repair.endswith(("/", os.sep)) and not os.path.isdir(repair) else os.path.join(repair if isinstance(repair, str) else os.path.dirname(os.path.abspath(sub)), name + "-retimed" + (ext if ext.lower() in (".srt", ".vtt") else ".srt"))
+            if not to.lower().endswith((".srt", ".vtt")):
+                raise Stop("captions can be written as .srt or .vtt, not as " + os.path.basename(to))
+            ours = os.path.join(outdir("retimed", sub), "last.json")
+            stamp = lambda q: "%s|%d|%d" % (os.path.abspath(q), os.stat(q).st_size, os.stat(q).st_mtime_ns)
+            mine = lambda q: os.path.isfile(ours) and stamp(q) in json.load(open(ours, encoding="utf-8"))
+            if os.path.exists(to) and not mine(to):     # what lies there stays, unless an earlier run wrote it
+                if isinstance(repair, str) and os.path.abspath(repair) == os.path.abspath(to):
+                    raise Stop("%s is there already, and nothing is written over. Take another name" % to)
+                to = part("repair").free(to)
+            os.makedirs(os.path.dirname(os.path.abspath(to)), exist_ok=True)
+            d["repaired"] = m.written(to, m.retimed(lines, talk, p["dur"], off, d["word_by_word"]))
+            save(ours, json.dumps([stamp(to)]))
+            d["now"] = [q["id"] for q in captions(media, to)[0]["fix"]]
     return d, od
+
+
+def words(voice, script, heard=None, write=None):
+    """A script and a voice. heard: what a speech-to-text program wrote down (JSON, SRT, VTT or text). Then the script is compared with it: words that are
+    missing, added or other, each with its second. write: a caption file (.srt, .vtt) or a word list (.json) to make from the script alone, each word placed on
+    the voice by its syllables and the pauses, with no program that knows the language. script: a text, or a file that holds it. Returns a dict."""
+    m, E = part("words"), types.SimpleNamespace(**globals())
+    if not os.path.isfile(voice):
+        raise Stop("not found: " + voice)
+    if os.path.isfile(script):
+        with open(script, encoding="utf-8-sig", errors="replace") as fh:
+            script = " ".join(q[2] for q in cues_of(fh.read())) if script.lower().endswith((".srt", ".vtt")) else fh.read()
+    if not m.words_of(script):
+        raise Stop("there are no words in the script")
+    R = review(voice, {"for": "take"})
+    talk = (R.get("voice") or {}).get("phrases") or []
+    if not talk:
+        raise Stop("no voice found in %s" % os.path.basename(voice))
+    out = dict(file=R["file"], dur=R["dur"], sentences=len(talk))
+    if heard:
+        out.update(m.compare(E, script, m.heard_of(E, heard, R["dur"])))
+    if write or not heard:
+        timed = m.timer(talk, script)
+        out["words"] = [[a, b, w] for a, b, w, _ in timed]
+        out["lines"] = m.lines_of(timed)
+        said = sum(b - a for a, b in talk)
+        out["pace"] = round(sum(m.syllables(w) for w in m.words_of(script)) / said, 2)                # syllables a second: people say four to seven
+        if not 2 < out["pace"] < 9:
+            out["note"] = "The script does not fit this voice: %s. The times are a guess" % ("that is more than anybody says in this time, so something in it is not spoken" if out["pace"] >= 9 else "the voice says more than is written here")
+    if write:
+        if not write.lower().endswith((".srt", ".vtt", ".json")):
+            raise Stop("--write wants a .srt, .vtt or .json file, not " + os.path.basename(write))
+        if os.path.exists(write):
+            raise Stop("%s is there already, and nothing is written over. Take another name" % write)
+        os.makedirs(os.path.dirname(os.path.abspath(write)), exist_ok=True)
+        if write.lower().endswith(".json"):
+            save(write, json.dumps([dict(start=a, end=b, word=w) for a, b, w in out["words"]], ensure_ascii=False))
+        else:
+            m.written(write, out["lines"])
+        out["written"] = write
+    return out
 
 
 def cues_of(text):
@@ -1000,6 +1064,20 @@ def close(f, R, opt=None):
     return part("view").close(types.SimpleNamespace(**globals()), f, R, os.path.join(outdir("close", f), "close.png"), opt)
 
 
+def mix(voice, music=None, sfx=(), to=None, settings=None, write=True, **how):
+    """Lays the music under a voice by one rule and writes the finished sound next to the voice, or the film with its new sound. The files given stay, and nothing
+    is written over. sfx: effects as (file, second, dB or None). how: under and up in dB, start (second of the music it begins at), at (second of the film it comes
+    in), loop. With write=False nothing is written. Returns a dict: file, done, curve (the gain of the music as [second, dB], for a program that mixes on its own
+    tracks), and now, the reading of the new file."""
+    return part("build").mix(types.SimpleNamespace(**globals()), voice, music, sfx, to, settings, write, **how)
+
+
+def shots(f, music=None, words=None, settings=None, **how):
+    """Where the cuts of a film go that is not made yet, from its voice and its music. how: longest (seconds a shot may last), fps, start and at as in mix().
+    Returns a dict: shots, each with from, to, why and what is said in it."""
+    return part("build").shots(types.SimpleNamespace(**globals()), f, music, words, settings, **how)
+
+
 def report(R, full=False, fixes=False):
     """The review as plain text, about twenty lines. full adds the bar by bar table, fixes leaves only what to repair."""
     return part("listen").report(R, full, fixes)
@@ -1093,7 +1171,7 @@ def many(files, go, as_json, mend=None):
 
 def as_line(R):
     """A reading as one line of JSON. What begins with an underscore is for this program only."""
-    hide = lambda q: {k: hide(v) if k in ("repair", "now", "voice", "plan") and isinstance(v, dict) else v for k, v in q.items() if k[0] != "_"}
+    hide = lambda q: {k: hide(v) if k in ("repair", "now", "voice", "plan", "mix") and isinstance(v, dict) else v for k, v in q.items() if k[0] != "_"}
     return json.dumps(hide(R), separators=(",", ":"), default=float)
 
 
@@ -1125,7 +1203,7 @@ def bundle(to, names=True):
     if os.path.realpath(d) == HERE:
         raise Stop("that is this very folder")
     os.makedirs(d, exist_ok=True)
-    for q in ("__init__.py", "earmark.py", "listen.py", "needs.py", "view.py", "view.html", "repair.py", "voice.npz", "LICENSES.md") + (("names.npz",) if names else ()):
+    for q in ("__init__.py", "earmark.py", "listen.py", "needs.py", "view.py", "view.html", "repair.py", "build.py", "words.py", "serve.py", "voice.npz", "LICENSES.md") + (("names.npz",) if names else ()):
         shutil.copyfile(os.path.join(HERE, q), os.path.join(d, q))
     if not names and os.path.isfile(os.path.join(d, "names.npz")):
         os.remove(os.path.join(d, "names.npz"))
@@ -1163,6 +1241,8 @@ def selftest():
         bad += [] if {"length", "loudness"} <= set(ids) and not review(click, {"for": "study"})["fix"] else ["the rules: got %s" % ids]
         todo = plan(click, R)
         bad += [] if "level" in [e["do"] for e in todo["edits"]] and "length" in [q["id"] for q in todo["left"]] else ["the repair plan: got %s" % todo]
+        laid = mix(click, None, write=False, settings={"for": "short"})["done"][-1]
+        bad += [] if laid.get("lufs") == -17 and part("words").key("cheyyali") == part("words").key("\u0c1a\u0c46\u0c2f\u0c4d\u0c2f\u0c3e\u0c32\u0c3f") and part("serve").TOOLS else ["the mix and the words: got %s" % laid]
         shutil.rmtree(outdir("review", click), ignore_errors=True)
     for d in (tmp, o1, o2, o3):
         shutil.rmtree(d, ignore_errors=True)
@@ -1174,9 +1254,53 @@ USAGE = """usage: earmark.py FILE or FOLDER ... [--for PURPOSE] [--config FILE o
                   [--repair | --repair=NEW_FILE | --repair=FOLDER/] [--plan] [--music MUSIC_FILE]
                   [--close] [--view | --view=PAGE.html | --view=FOLDER/] [--since OLDER_FILE] [--words CAPTIONS.srt or TRANSCRIPT.json]
                   [--ss S --t SECONDS] [--land SECOND] [--want bpm=92,key=Am,hit=12.4,end=30] [--song | --voice] [--every-frame]
-       earmark.py check FILE [--ss S --t SECONDS] | ab PLAIN SHAPED | captions VOICE_TRACK SUBS.srt | beats MUSIC [VIDEO]
+       earmark.py mix VOICE_OR_FILM [MUSIC] [--sfx EFFECT@SECOND] [--to NEW_FILE or FOLDER/] [--for PURPOSE] [--under DB] [--up DB] [--loop]
+                  [--music-from SECOND] [--music-at SECOND] [--plan] [--json] [--view]
+       earmark.py shots VOICE_OR_SOUND [MUSIC] [--words CAPTIONS.srt] [--for PURPOSE] [--shot LONGEST_SECONDS] [--fps N] [--json]
+       earmark.py words VOICE --script SCRIPT.txt [--heard TRANSCRIPT.json or .srt or .txt] [--write CAPTIONS.srt or WORDS.json] [--json] [--strict]
+       earmark.py captions VOICE_TRACK SUBS.srt [--repair | --repair=NEW.srt | --repair=FOLDER/]
+       earmark.py check FILE [--ss S --t SECONDS] | ab PLAIN SHAPED | beats MUSIC [VIDEO]
+       earmark.py mcp    (a tool server on stdin and stdout, for Codex, Gemini CLI, Cursor, Claude Code)
        earmark.py selftest | setup | bundle DIR [--no-names] | purposes
 purposes: short, video, podcast, audiobook, tv, tv-us, song, take, loop, sound, study"""
+
+
+def made(a, opt, flag):
+    """The commands that make something new: mix and shots."""
+    files = a[1:]
+    if not 1 <= len(files) <= 2:
+        sys.exit(USAGE)
+    for f in files + [q.split("@")[0] for q in opt.get("sfx", [])]:
+        if not os.path.isfile(f):
+            raise Stop("not found: " + f)
+
+    def number(k, least=None):
+        try:
+            v = seconds(k, opt[k]) if k in ("music-from", "music-at") else float(opt[k])
+        except ValueError:
+            raise Stop("--%s wants a number, not %s" % (k, opt[k]))
+        if least is not None and v < least:
+            raise Stop("--%s wants at least %g, not %s" % (k, least, opt[k]))
+        return v
+    own = part("needs").settings(files[0], opt.get("config"), **{k: opt.get(k) for k in ("for", "ignore")})
+    place, E = {k: number(n, 0) for k, n in (("start", "music-from"), ("at", "music-at")) if n in opt}, types.SimpleNamespace(**globals())
+    if a[0] == "shots":
+        q = shots(files[0], files[1] if len(files) > 1 else None, opt.get("words"), own, longest=number("shot") if "shot" in opt else None, fps=number("fps", 1) if "fps" in opt else None, **place)
+        print(json.dumps(q, separators=(",", ":"), default=float) if flag["--json"] else part("build").shot_list(E, q))
+        return 0
+    sfx = []
+    for q in opt.get("sfx", []):                      # rain.wav@12.5 or rain.wav@12.5@-6
+        f, _, rest = q.partition("@")
+        t, _, db = rest.partition("@")
+        try:
+            sfx.append((f, float(t) if ":" not in t else seconds("sfx", t), float(db) if db else None))
+        except ValueError:
+            raise Stop("--sfx wants FILE@SECOND or FILE@SECOND@DB, as in rain.wav@12.5, not " + q)
+    q = mix(files[0], files[1] if len(files) > 1 else None, sfx, opt.get("to"), own, not flag["--plan"], loop=flag["--loop"], **{k: number(k) for k in ("under", "up") if k in opt}, **place)
+    if q["file"] and "view" in opt:
+        q["view"] = view(q["file"], q["now"], opt["view"])
+    print(as_line({"mix": q})[7:-1] if flag["--json"] else part("build").report(E, q) + ("\nVIEW " + q["view"] if q.get("view") else ""))
+    return 3 if flag["--strict"] and q["file"] and q["now"]["fix"] else 0
 
 
 def seconds(k, v):
@@ -1196,17 +1320,20 @@ def main():
         k, eq, v = sys.argv[i].partition("=")
         if k in ("--view", "--repair"):
             opt[k[2:]] = v or True
-        elif k in ("--ss", "--t", "--land", "--want", "--for", "--config", "--ignore", "--since", "--words", "--music"):
+        elif k in ("--ss", "--t", "--land", "--want", "--for", "--config", "--ignore", "--since", "--words", "--music", "--to", "--under", "--up", "--music-from", "--music-at", "--shot", "--fps", "--sfx", "--script", "--heard", "--write"):
             if not eq:
                 i += 1
                 if i >= len(sys.argv):
                     sys.exit("%s wants a value\n%s" % (k, USAGE))
                 v = sys.argv[i]
-            opt[k[2:]] = "%g" % seconds(k[2:], v) if k in ("--ss", "--t", "--land") else v
+            if k == "--sfx":                          # one for every effect
+                opt.setdefault("sfx", []).append(v)
+            else:
+                opt[k[2:]] = "%g" % seconds(k[2:], v) if k in ("--ss", "--t", "--land") else v
         else:
             a.append(sys.argv[i])
         i += 1
-    flag = {k: k in a for k in ("--fresh", "--json", "--song", "--voice", "--full", "--strict", "--no-names", "--every-frame", "--fixes", "--close", "--plan")}
+    flag = {k: k in a for k in ("--fresh", "--json", "--song", "--voice", "--full", "--strict", "--no-names", "--every-frame", "--fixes", "--close", "--plan", "--loop")}
     a, fresh = [x for x in a if x not in flag], flag["--fresh"]
     if {"--version", "-v"} & set(a):
         print("earmark " + VERSION)
@@ -1222,10 +1349,33 @@ def main():
         for k, v in part("needs").KINDS.items():
             print("%-10s %s" % (k, v["about"]))
         return 0
+    if a == ["mcp"]:                                  # a tool server for programs that speak the Model Context Protocol
+        return part("serve").serve(types.SimpleNamespace(**globals()))
     if a[:1] == ["bundle"] and len(a) == 2:
         bundle(a[1], not flag["--no-names"])
         return 0
+    if a[:1] in (["mix"], ["shots"]) and not any(x.startswith("--") for x in a):
+        return made(a, opt, flag)
+    if a[:1] == ["words"] and len(a) == 2 and "script" in opt:
+        q = words(a[1], opt["script"], opt.get("heard"), opt.get("write"))
+        if flag["--json"]:
+            print(json.dumps(q, separators=(",", ":"), ensure_ascii=False))
+        else:
+            clock = part("needs").clock
+            text = [part("words").told(types.SimpleNamespace(**globals()), q, (os.path.basename(opt["script"]) if os.path.isfile(opt["script"]) else "the script", os.path.basename(opt["heard"])))] if "fix" in q else []
+            if "lines" in q and ("written" in q or "fix" not in q):
+                text += ["TIMED %s  %d words on %d stretches of speech, %.1f syllables a second" % (q["file"], len(q["words"]), q["sentences"], q["pace"])]
+                text += ["NOTE " + q["note"]] if "note" in q else []
+                text += ["WRITTEN " + q["written"]] if "written" in q else ["%s to %s  %s" % (clock(a), clock(b), t) for a, b, t in q["lines"]]
+            print("\n".join(text))
+        return 3 if flag["--strict"] and q.get("fix") else 0
     need = {"check": 2, "ab": 3, "captions": 3, "beats": 2}
+    if a[:1] == ["captions"] and len(a) == 3 and "repair" in opt:                                # with a repair it writes a file: never from the cache
+        for f in a[1:]:
+            if not os.path.isfile(f):
+                raise Stop("not found: " + f)
+        print(json.dumps(captions(a[1], a[2], opt["repair"])[0], separators=(",", ":"), ensure_ascii=False))
+        return 0
     if a[:1] == ["listen"]:                           # the old name of --full
         flag["--full"], a = True, a[1:]
     if not a or any(x.startswith("--") for x in a) or a[0] in need and len(a) < need[a[0]]:

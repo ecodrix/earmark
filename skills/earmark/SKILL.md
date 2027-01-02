@@ -1,6 +1,6 @@
 ---
 name: "earmark"
-description: "Ears and eyes for any audio or video file: says what to repair and at which second, and can repair much of it. Use it whenever a sound or video file is made, changed, compared or handed over, and whenever somebody wants one heard, listened to, watched, checked, reviewed, synced, cleaned or fixed: reel, video, podcast, audiobook, voice take, song, loop, sound effect. Measures loudness (LUFS), peaks, dead air, music against voice, hum, noise, black and frozen pictures, cuts against beats, tells the music as a story (beat, drop, tempo, key, chords, mood), and marks the few seconds a person should hear. Adapts to the purpose of the file. Also for building these checks into an app. Local ffmpeg and numpy, nothing uploaded."
+description: "Ears and eyes for any audio or video file: says what to repair and at which second, and can repair much of it. Also mixes a voice with music, plans cuts, checks words and captions. Use it whenever a sound or video file is made, changed or handed over, and whenever somebody wants one heard, watched, checked, compared, reviewed, synced, mixed, captioned, cleaned or fixed: reel, video, podcast, audiobook, voice take, song, loop, sound effect. Measures loudness (LUFS), peaks, dead air, music against voice, hum, noise, black and frozen pictures, cuts against beats, tells the music as a story (beat, drop, tempo, key, chords, mood), and marks the few seconds a person should hear. Adapts to the purpose of the file. Also for building these checks into an app. Local ffmpeg and numpy, nothing uploaded."
 license: MIT
 ---
 
@@ -19,13 +19,13 @@ python3 "$E" NEW --since OLD       # after a repair: what is gone, what is left,
 python3 "$E" FILE --repair         # writes a repaired copy and checks it
 ```
 
-A few seconds and about 20 lines, for an hour of video a minute or two. The same file again is free. Once per machine: `python3 "$E" selftest`. Without numpy or ffmpeg: `python3 "$E" setup` fetches a private copy.
+A few seconds and about 20 lines, for an hour of video a minute or two. The same file again is free. Once per machine: `selftest`. Without numpy or ffmpeg: `setup` fetches a private copy.
 
 ## Say what the file is for
 
 What is a fault in a reel is normal in an audiobook. When you know the purpose, pass it: `short`, `video`, `podcast`, `audiobook`, `tv`, `tv-us`, `song`, `take` (a raw voice recording), `loop`, `sound` (an effect), `study` (somebody else's file to learn from, nothing to repair). Without it earmark guesses, and the first line says what it took.
 
-Other rules belong in an `earmark.json` in the project, for example `{"for": "podcast", "pause": 4, "ignore": ["two_levels"]}`. When the user says a finding is fine with them, offer to put it there. All purposes, settings and fixes: `references/purposes.md`.
+Other rules belong in an `earmark.json` in the project: `{"for": "podcast", "pause": 4, "ignore": ["two_levels"]}`. When the user says a finding is fine, offer to put it there. All purposes, settings and fixes: `references/purposes.md`.
 
 | For | Add |
 |---|---|
@@ -55,22 +55,20 @@ Other rules belong in an `earmark.json` in the project, for example `{"for": "po
 | YOUR EAR | At most 4 places to listen | Pass on as they are |
 | MAP | One picture of the whole file on a time axis. Open it once, only when a line needs explaining | |
 
-Music alone gives the cleanest reading. A finished mix works too: it finds the voice and reads the music around and under it.
-
 ## Repair it
 
 - With a project (timeline, render script, takes), repair there: `--plan` lists every edit with seconds and dB, also as JSON. Render, then `--since`.
-- With only the file: `--repair` writes `NAME-repaired.EXT` beside it and checks it. The old file stays. Holes are cut out of picture and sound, captions move along, loudness, peaks and uneven lines are set right, hum and steady noise go. `--music FILE`, the film's music alone, measures it under every sentence and lets the repair turn it down where one drowns.
+- With only the file: `--repair` writes `NAME-repaired.EXT` beside it and checks it. The old file stays. Holes are cut out of picture and sound, captions move along, loudness, peaks and uneven lines are set, hum and steady noise go. With `--music FILE`, the film's music alone, it can turn that down where a sentence drowns.
 - What it leaves stands under FIX with "Not repaired" and why: pass that on. A pause or a black picture may be meant: `--ignore dead_air,black`.
 
 More: `references/repair.md`.
 
 ## Show it
 
-`--view` writes one page that looks and works like video editing software: player, pictures, voice and music on tracks, a flag on every fault, which a click plays. The page holds all it needs, so it can be sent as it is. With `--since OLD` or `--repair` it holds both versions and a switch.
+`--view` writes one page that works like video editing software: player, pictures, voice and music on tracks, a flag on every fault, which a click plays. It can be sent as it is. With `--since OLD` or `--repair` it holds both versions.
 
-- Send it when there are two or more faults, or the user wants to see, hear or decide. After a repair, send the one with both versions.
-- On the page they can mark a fault "On purpose" and copy the rest as a list for you: take that as the order, and leave the marked ones alone.
+- Send it when there are two or more faults, or the user wants to see, hear or decide.
+- They can mark a fault "On purpose" there and copy the rest as a list for you: take that as the order.
 
 ## Tell the user
 
@@ -87,26 +85,34 @@ Listen: 0:12 (is every word clear over the music?)
 Not judged: pronunciation, how natural the voices are.
 ```
 
-## Turn it into an edit
+## Make it
 
-- Reveal on the DROP or the strongest lift, other cuts on bar starts. Sound may lead the picture by 45 ms or trail it by 125 ms before people notice.
-- "Move the music 0.20 s later": one slide, not ten moved cuts.
+| To | Run |
+|---|---|
+| Mix a voice with its music: one rule, dips, fade, loudness | `mix VOICE_OR_FILM MUSIC --for PURPOSE`. `--plan`: only the gain line |
+| Plan the cuts: a shot per sentence, on the beat and the drop | `shots VOICE MUSIC` |
+| Compare the script with a transcript you made | `words VOICE --script S.txt --heard T.json` |
+| Write captions from the script, in any language | `words VOICE --script S.txt --write C.srt` |
+| Captions early, late, too fast, missing: find and move them | `captions VOICE C.srt --repair` |
+
+More: `references/make.md`. In an edit:
+
+- Sound may lead the picture by 45 ms or trail it by 125 ms before people notice. One slide of the music, not ten moved cuts.
 - Put an effect so that its hit, not its start, falls on the cut: EFFECT gives the seconds.
-- Voice 15 to 20 dB over the music is comfortable. Under 10 crowds it, 28 on a phone is no music at all.
-- Reference track to brief: tempo, key, parts with bars, where the drop falls, drum pattern, voice level. Copy the shape, never the tune.
+- Voice 15 to 20 dB over the music is comfortable. Under 10 crowds it, 28 is no music on a phone.
 
 ## Single measurements
 
-One line of JSON each: `ab PLAIN.wav SHAPED.wav` (what a change did to a voice take), `captions VOICE.wav SUBS.srt`, `beats MUSIC.mp3 [VIDEO.mp4]`, `check FILE`. Keys and limits: `references/measure.md`.
+One line of JSON each: `ab PLAIN.wav SHAPED.wav` (what a change did to a voice take), `beats MUSIC.mp3 [VIDEO.mp4]`, `check FILE`. Keys and limits: `references/measure.md`.
 
 Odd results, Indian scales, test scores, every field: `references/music.md`. Into an app: `python3 "$E" bundle DIR`, then `references/apps.md`.
 
 ## What it cannot do
 
-- Words and pronunciation: run speech-to-text on the voice and compare it with the script.
-- Say whether it is good, natural or right for the story. Name a song, a raga or a sound effect. Write out a melody.
-- Know intent. Black, silence or a held frame may be planned: look with `--close`, then ask before calling it a bug.
+- Hear words: make a transcript with a speech-to-text program, then `words`. Judge pronunciation.
+- Say whether it is good, natural or right for the story. Name a song or a raga. Write out a melody.
+- Know intent. Black, silence or a held frame may be planned: look with `--close`, then ask.
 
-An audio model in the cloud can judge tone, but that uploads the sound: only when the user says yes for that file, never with other people's private recordings.
+An audio model in the cloud can judge tone, but that uploads the sound: only when the user says yes for that file.
 
 Never Read or cat a media file, never paste ffmpeg logs. Results sit in `~/.cache/earmark`, safe to delete.

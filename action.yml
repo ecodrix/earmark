@@ -1,0 +1,62 @@
+name: earmark
+description: "Check audio and video files in a build: loudness (LUFS), dead air, music over voice, hum, black frames. Says what to repair and at which second."
+author: ECODrIx
+branding:
+  icon: headphones
+  color: yellow
+
+inputs:
+  files:
+    description: Files or folders to check, separated by spaces or new lines. A folder is searched for sound and video files.
+    required: true
+  for:
+    description: "What the files are for: short, video, podcast, audiobook, tv, tv-us, song, take, loop or sound. Left out, earmark guesses, or takes the earmark.json of the folder."
+    required: false
+    default: ""
+  args:
+    description: "More options for earmark, as on the command line. Example: --ignore hum,noise"
+    required: false
+    default: ""
+  fail:
+    description: Set to false to report faults without failing the job.
+    required: false
+    default: "true"
+
+outputs:
+  faults:
+    description: "true when a fault was found, else false"
+    value: ${{ steps.check.outputs.faults }}
+
+runs:
+  using: composite
+  steps:
+    - name: Install earmark
+      shell: bash
+      run: |
+        PY="$(command -v python3 || command -v python)"
+        "$PY" -m venv "$RUNNER_TEMP/earmark"
+        BIN="$RUNNER_TEMP/earmark/bin"
+        if [ -d "$RUNNER_TEMP/earmark/Scripts" ]; then BIN="$RUNNER_TEMP/earmark/Scripts"; fi
+        "$BIN/python" -m pip install -q "$GITHUB_ACTION_PATH[ffmpeg]"
+        echo "EARMARK_BIN=$BIN" >> "$GITHUB_ENV"
+    - name: Check the files
+      id: check
+      shell: bash
+      # What the workflow hands over comes in as environment, never as part of the script.
+      env:
+        EARMARK_FILES: ${{ inputs.files }}
+        EARMARK_FOR: ${{ inputs.for }}
+        EARMARK_ARGS: ${{ inputs.args }}
+        EARMARK_FAIL: ${{ inputs.fail }}
+      run: |
+        set +e
+        opts=()
+        if [ -n "$EARMARK_FOR" ]; then opts+=(--for "$EARMARK_FOR"); fi
+        # shellcheck disable=SC2086
+        "$EARMARK_BIN/earmark" $EARMARK_FILES "${opts[@]}" $EARMARK_ARGS --fixes --strict > "$RUNNER_TEMP/earmark.txt" 2> "$RUNNER_TEMP/earmark-err.txt"
+        code=$?
+        cat "$RUNNER_TEMP/earmark.txt" "$RUNNER_TEMP/earmark-err.txt"
+        { echo '### earmark'; echo; echo '```'; cat "$RUNNER_TEMP/earmark.txt" "$RUNNER_TEMP/earmark-err.txt"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+        if [ "$code" = 3 ]; then echo "faults=true" >> "$GITHUB_OUTPUT"; else echo "faults=false" >> "$GITHUB_OUTPUT"; fi
+        if [ "$code" = 3 ] && [ "$EARMARK_FAIL" = "false" ]; then exit 0; fi
+        exit "$code"

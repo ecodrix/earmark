@@ -1,5 +1,17 @@
 # Changes
 
+## 3.4
+
+Now it makes things too: the mix, the cuts, the captions.
+
+- `earmark mix VOICE MUSIC`: the finished sound from a voice and its music, by one rule. The voice stands 17 dB over the music, the music dips where it swells under a sentence, comes up in a pause and leaves by a fade, then loudness and peaks for the purpose. Also for a film: the picture is copied as it is. Effects with `--sfx FILE@SECOND`. `--plan` gives the gain of the music as a line of seconds and dB, for a program that mixes on its own tracks.
+- `earmark shots VOICE MUSIC`: where the cuts go in a film that is not made yet. A shot for every sentence, on the beat when one lies in the pause before it, on the drop, none longer than a viewer stays with.
+- `earmark words VOICE --script FILE`: with `--heard TRANSCRIPT` the words that are missing, added or other, each with its second. The letters do not count, so Telugu or Hindi typed in English letters is compared with its own script. With `--write FILE.srt` captions from the script alone, in any language, with no speech-to-text.
+- `earmark captions VOICE FILE.srt`: every fault has an id now, as in a review: early or late as a whole, nobody speaking, too fast, on top of each other, missing. `--repair` writes the lines again, on the voice. The old keys are as they were.
+- `earmark mcp`: a tool server for Codex, Gemini CLI, Cursor, Claude Code and others that speak the Model Context Protocol, with and without the handshake.
+- A GitHub Action: `uses: ecodrix/earmark@v3.4`. The faults stand in the summary of the run.
+- From Python: `earmark.mix()`, `earmark.shots()`, `earmark.words()`.
+
 ## 3.3
 
 Now it repairs what it finds.
